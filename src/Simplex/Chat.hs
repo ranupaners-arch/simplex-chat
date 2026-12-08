@@ -103,7 +103,7 @@ defaultChatConfig =
                     useChatRelays = 0
                   }
               ],
-            ntf = _defaultNtfServers,
+            ntf = withRanupaneNtfServers _defaultNtfServers,
             netCfg = defaultNetworkConfig
           },
       -- please note: if these servers are changed, this option needs to be split to two,

@@ -14,7 +14,7 @@ import Simplex.Chat.Protocol (mkRelayProfile)
 import Simplex.Messaging.Agent.Env.SQLite (ServerRoles (..), allRoles)
 import Simplex.Messaging.Agent.Store.Entity
 import Simplex.Messaging.Encoding.String
-import Simplex.Messaging.Protocol (ProtocolType (..), SMPServer)
+import Simplex.Messaging.Protocol (NtfServer, ProtocolType (..), SMPServer)
 
 -- Server pribadi Ranupane (SMP dan XFTP, lengkap dengan password).
 -- Sengaja kosong di repo: workflow android-ranupane.yml mengisinya dari GitHub Secret
@@ -24,6 +24,16 @@ ranupaneSMPServers = []
 
 ranupaneXFTPServers :: [ByteString]
 ranupaneXFTPServers = []
+
+-- Server notifikasi pribadi (push FCM Android), format ntf://fingerprint@host[:port].
+ranupaneNtfServers :: [ByteString]
+ranupaneNtfServers = []
+
+-- | Kalau server notifikasi pribadi diisi, server notifikasi SimpleX tidak dipakai.
+withRanupaneNtfServers :: [NtfServer] -> [NtfServer]
+withRanupaneNtfServers srvs = case ranupaneNtfServers of
+  [] -> srvs
+  ntfSrvs -> map (either (\e -> error $ "ranupane ntf server: " <> e) id . strDecode) ntfSrvs
 
 -- | Kalau server pribadi diisi, operator SimpleX Chat dan Flux dimatikan untuk instalasi baru
 -- dan server pribadi jadi preset tanpa operator ("server Anda") untuk pesan dan file.
