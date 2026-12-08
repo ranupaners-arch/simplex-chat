@@ -82,7 +82,11 @@ class SimplexApp: Application(), LifecycleEventObserver {
     deleteOldChatArchive()
 
     // Present screen for continue migration if it wasn't finished yet
-    if (chatModel.migrationState.value != null) {
+    if (BuildConfig.UI_PREVIEW) {
+      // bubuLand: mode uji UI, tanpa database dan server (lihat UiPreview.kt)
+      uiPreviewMode = true
+      UiPreview.start(chatModel)
+    } else if (chatModel.migrationState.value != null) {
       // It's important, otherwise, user may be locked in undefined state
       appPrefs.onboardingStage.set(OnboardingStage.Step1_SimpleXInfo)
     } else if (DatabaseUtils.ksAppPassword.get() == null || DatabaseUtils.ksSelfDestructPassword.get() == null) {

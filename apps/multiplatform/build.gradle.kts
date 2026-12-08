@@ -19,6 +19,8 @@ buildscript {
     extra.set("app.name", prop["app.name"] ?: "@string/app_name")
     // Whether the app is debuggable or not. Specify `false` if yo`u want good performance in debug builds
     extra.set("enable_debuggable", prop["debuggable"] != "false")
+    // bubuLand: mode uji UI dengan data palsu, hanya untuk build debug. Isi `ui_preview=true` di local.properties
+    extra.set("ui_preview", prop["ui_preview"] == "true")
     // Ending part of package name.
     // Provide, for example, `application_id.suffix=.debug` in local.properties
     // to allow debug & release versions to coexist

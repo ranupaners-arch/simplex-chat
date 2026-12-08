@@ -833,7 +833,7 @@ object ChatController {
   // Spec: spec/api.md#startReceiver
   private fun startReceiver() {
     Log.d(TAG, "ChatController startReceiver")
-    if (receiverJob != null || chatCtrl == null) return
+    if (receiverJob != null || chatCtrl == null || uiPreviewMode) return
     receiverJob = CoroutineScope(Dispatchers.IO).launch {
       var releaseLock: (() -> Unit) = {}
       while (isActive) {
@@ -986,6 +986,7 @@ object ChatController {
 
   // Spec: spec/api.md#sendCmd
   suspend fun sendCmd(rhId: Long?, cmd: CC, otherCtrl: ChatCtrl? = null, retryNum: Int = 0, log: Boolean = true): API {
+    if (uiPreviewMode) return UiPreview.respond(rhId, cmd)
     val ctrl = otherCtrl ?: chatCtrl ?: throw Exception("Controller is not initialized")
 
     return withContext(Dispatchers.IO) {

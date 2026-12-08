@@ -55,10 +55,12 @@ android {
             applicationIdSuffix = rootProject.extra["application_id.suffix"] as String
             isDebuggable = rootProject.extra["enable_debuggable"] as Boolean
             manifestPlaceholders["app_name"] = rootProject.extra["app.name"] as String
+            buildConfigField("boolean", "UI_PREVIEW", (rootProject.extra["ui_preview"] as Boolean).toString())
             // Provider can"t be the same for different apps on the same device
             manifestPlaceholders["provider_authorities"] = "dev.kukerjain.chat${rootProject.extra["application_id.suffix"]}.provider"
         }
         release {
+            buildConfigField("boolean", "UI_PREVIEW", "false")
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
