@@ -1,6 +1,6 @@
 name: android-ranupane
 
-# Build APK Android (arm64-v8a, release) dari branch main, ditandatangani keystore milik Ranupane,
+# Build APK Android bubuLand (arm64-v8a, release, applicationId dev.kukerjain.chat) dari branch main dan feat/bubuland, ditandatangani keystore milik Ranupane,
 # lalu dienkripsi (gpg, secret APK_ENC_PASSPHRASE) dan diunggah sebagai artifact berumur pendek.
 # Server pribadi (secret SIMPLEX_SMP_SERVER dan SIMPLEX_XFTP_SERVER, berisi password) diisi ke preset core
 # lewat scripts/ranupane/inject-presets.py, jadi APK dan core library TIDAK boleh dipublikasikan tanpa enkripsi:
@@ -12,6 +12,7 @@ on:
   push:
     branches:
       - main
+      - feat/bubuland
   workflow_dispatch:
 
 permissions:
@@ -187,12 +188,16 @@ jobs:
           apk=$(find apps/multiplatform/android/build -name simplex.apk | head -n 1)
           if [ -z "$apk" ]; then apk=$(find apps/multiplatform/android/build -name 'android-foss-arm64-v8a-release*.apk' ! -name '*unsigned*' | head -n 1); fi
           if [ -z "$apk" ]; then echo "::error::APK tidak ditemukan"; exit 1; fi
-          name="simplex-chat-ranupane-v${version}-${{ github.run_number }}-arm64.apk"
+          name="bubuland-v${version}-${{ github.run_number }}-arm64.apk"
           mkdir -p "$RUNNER_TEMP/out"
           cp "$apk" "$RUNNER_TEMP/out/$name"
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
           "$apksigner" verify --verbose --print-certs "$RUNNER_TEMP/out/$name" | tee "$RUNNER_TEMP/out/certs.txt"
           grep -q 'CN=Ranupane Rimba Argana' "$RUNNER_TEMP/out/certs.txt"
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -n 1)
+          "$aapt" dump badging "$RUNNER_TEMP/out/$name" | tee "$RUNNER_TEMP/out/badging.txt" | grep -E "^(package|application-label:|launchable-activity)"
+          grep -q "^package: name='dev.kukerjain.chat'" "$RUNNER_TEMP/out/badging.txt" || { echo "::error::package ID bukan dev.kukerjain.chat"; exit 1; }
+          grep -q "^application-label:'bubuLand'" "$RUNNER_TEMP/out/badging.txt" || { echo "::error::label app bukan bubuLand"; exit 1; }
           unzip -l "$RUNNER_TEMP/out/$name" | grep -E ' lib/'
           (cd "$RUNNER_TEMP/out" && sha256sum "$name" > "$name.sha256")
           ls -la "$RUNNER_TEMP/out"
