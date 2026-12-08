@@ -352,12 +352,8 @@ const processCommand = (function () {
     }
   }
 
-  const defaultIceServers: RTCIceServer[] = [
-    {urls: ["stuns:stun.simplex.im:443"]},
-    {urls: ["stun:stun.simplex.im:443"]},
-    //{urls: ["turns:turn.simplex.im:443?transport=udp"], username: "private2", credential: "Hxuq2QxUjnhj96Zq2r4HjqHRj"},
-    {urls: ["turns:turn.simplex.im:443?transport=tcp"], username: "private2", credential: "Hxuq2QxUjnhj96Zq2r4HjqHRj"},
-  ]
+  // bubuLand: tanpa fallback ke server SimpleX, server ICE selalu dikirim dari app
+  const defaultIceServers: RTCIceServer[] = []
 
   function getCallConfig(encodedInsertableStreams: boolean, iceServers?: RTCIceServer[], relay?: boolean): CallConfig {
     return {

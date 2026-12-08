@@ -1,5 +1,6 @@
 package chat.simplex.common.views.call
 
+import chat.simplex.common.BuildConfigCommon
 import chat.simplex.common.views.helpers.generalGetString
 import chat.simplex.common.model.*
 import chat.simplex.common.platform.appPlatform
@@ -257,7 +258,10 @@ fun parseRTCIceServers(servers: List<String>): List<RTCIceServer>? {
 }
 
 fun getIceServers(): List<RTCIceServer>? {
-  val value = ChatController.appPrefs.webrtcIceServers.get() ?: return null
+  // bubuLand: tanpa server dari pengguna, pakai server pribadi bawaan build (BuildConfigCommon.DEFAULT_ICE_SERVERS)
+  val value = ChatController.appPrefs.webrtcIceServers.get()
+    ?: BuildConfigCommon.DEFAULT_ICE_SERVERS.ifEmpty { null }
+    ?: return null
   val servers: List<String> = value.split("\n")
   return parseRTCIceServers(servers)
 }

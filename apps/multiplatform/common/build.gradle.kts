@@ -180,6 +180,8 @@ buildConfig {
     buildConfigField("int", "DESKTOP_VERSION_CODE", "${extra["desktop.version_code"]}")
     buildConfigField("String", "DATABASE_BACKEND", "\"${extra["database.backend"]}\"")
     buildConfigField("Boolean", "SIMPLEX_ASSETS", "$hasSimplexAssets")
+    val iceServers = (rootProject.extra["ice.servers"] as String).lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
+    buildConfigField("String", "DEFAULT_ICE_SERVERS", "\"" + iceServers.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\"")
   }
 }
 

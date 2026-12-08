@@ -164,9 +164,18 @@ jobs:
 
       # compression.level != 0 menjalankan task compressApk upstream: zip ulang + zipalign + apksigner
       # (scripts/android/compress-and-sign-apk.sh), seperti APK resmi; hasilnya diberi nama simplex.apk
+      # server ICE pribadi (STUN/TURN, berisi password) dari secret, satu per baris: password di-mask di log
+      - name: Mask ICE servers
+        env:
+          SIMPLEX_ICE_SERVERS: ${{ secrets.SIMPLEX_ICE_SERVERS }}
+        run: |
+          printf '%s\n' "$SIMPLEX_ICE_SERVERS" | sed -n 's|^[a-z]*:[^:@]*:\([^@]*\)@.*|\1|p' | while read -r p; do echo "::add-mask::$p"; done
+          if [ -z "$SIMPLEX_ICE_SERVERS" ]; then echo "::warning::secret SIMPLEX_ICE_SERVERS kosong: panggilan butuh server ICE dari pengaturan pengguna"; fi
+
       - name: Build app
         working-directory: apps/multiplatform
         env:
+          SIMPLEX_ICE_SERVERS: ${{ secrets.SIMPLEX_ICE_SERVERS }}
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ vars.ANDROID_KEY_ALIAS || 'ranupane' }}
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
