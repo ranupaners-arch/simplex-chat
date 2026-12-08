@@ -121,7 +121,7 @@ fun OnboardingConditionsView(chatModel: ChatModel) {
           },
           button = {
             Column(Modifier.widthIn(max = 450.dp).padding(bottom = DEFAULT_PADDING * 2), horizontalAlignment = Alignment.CenterHorizontally) {
-              AcceptConditionsButton(enabled = selectedOperatorIds.value.isNotEmpty(), selectedOperatorIds)
+              AcceptConditionsButton(enabled = canAcceptConditions(selectedOperatorIds.value), selectedOperatorIds)
             }
           }
         )
@@ -166,7 +166,7 @@ private fun OnboardingConditionsDesktop(selectedOperatorIds: MutableState<Set<Lo
         }
         Spacer(Modifier.fillMaxHeight().weight(1f))
         Column(Modifier.widthIn(max = 1000.dp).align(Alignment.CenterHorizontally), horizontalAlignment = Alignment.CenterHorizontally) {
-          AcceptConditionsButton(enabled = selectedOperatorIds.value.isNotEmpty(), selectedOperatorIds)
+          AcceptConditionsButton(enabled = canAcceptConditions(selectedOperatorIds.value), selectedOperatorIds)
           TextButtonBelowOnboardingButton("", null)
         }
       }
@@ -290,7 +290,16 @@ private fun SetOperatorsButton(enabled: Boolean, close: () -> Unit) {
   )
 }
 
+// Build Ranupane: operator preset (SimpleX Chat, Flux) dimatikan karena server pribadi jadi bawaan,
+// jadi onboarding boleh selesai tanpa memilih operator.
+private fun canAcceptConditions(selectedOperatorIds: Set<Long>): Boolean =
+  selectedOperatorIds.isNotEmpty() || chatModel.conditions.value.serverOperators.none { it.enabled }
+
 private fun acceptConditions(selectedOperatorIds: Set<Long>) {
+  if (selectedOperatorIds.isEmpty()) {
+    completeOnboarding()
+    return
+  }
   withBGApi {
     val conditionsId = chatModel.conditions.value.currentConditions.conditionsId
     val r = chatController.acceptConditions(chatModel.remoteHostId(), conditionsId = conditionsId, operatorIds = selectedOperatorIds.toList())
