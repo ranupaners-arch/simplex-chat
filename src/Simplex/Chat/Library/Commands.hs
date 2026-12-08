@@ -498,8 +498,8 @@ processChatCommand cxt nm = \case
     pure $ CRActiveUser user
     where
       createPresetContactCards :: DB.Connection -> User -> ExceptT StoreError IO ()
-      createPresetContactCards db user = do
-        createContact db cxt user simplexTeamContactProfile
+      -- bubuLand: kartu kontak tim SimpleX ("Ask SimpleX Team") tidak dibuat
+      createPresetContactCards _db _user = pure ()
       chooseServers :: Maybe User -> CM ([UpdatedUserOperatorServers], (NonEmpty (ServerCfg 'PSMP), NonEmpty (ServerCfg 'PXFTP)))
       chooseServers user_ = do
         as <- asks randomAgentServers
