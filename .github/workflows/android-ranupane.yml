@@ -1,7 +1,10 @@
 name: android-ranupane
 
 # Build APK Android (arm64-v8a, release) dari branch main, ditandatangani keystore milik Ranupane,
-# lalu diunggah sebagai artifact dan GitHub Release. Memakai skrip resmi upstream:
+# lalu dienkripsi (gpg, secret APK_ENC_PASSPHRASE) dan diunggah sebagai artifact berumur pendek.
+# Server pribadi (secret SIMPLEX_SMP_SERVER dan SIMPLEX_XFTP_SERVER, berisi password) diisi ke preset core
+# lewat scripts/ranupane/inject-presets.py, jadi APK dan core library TIDAK boleh dipublikasikan tanpa enkripsi:
+# repo ini public, artifact dan release-nya bisa diunduh siapa saja. Memakai skrip resmi upstream:
 # scripts/ci/android/build-core.sh (core Haskell via Nix + cache zw3rk), install-core.sh,
 # Gradle :android:assembleFossRelease, dan scripts/android/compress-and-sign-apk.sh (via compression.level).
 
@@ -12,7 +15,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
   actions: read
 
 concurrency:
@@ -37,10 +40,19 @@ jobs:
 
       # nama artifact = hash source Haskell/Nix (sama seperti android-emu.yml upstream), jadi perubahan
       # yang cuma UI (Kotlin) memakai ulang core dari run sebelumnya (artifact disimpan 30 hari)
+      # server pribadi ikut menentukan nama: ganti secret = core di-build ulang. Pakai HMAC (kunci
+      # APK_ENC_PASSPHRASE) supaya nama artifact yang public tidak bisa dipakai menebak isi secret.
       - name: Artifact names
         id: names
+        env:
+          SIMPLEX_SMP_SERVER: ${{ secrets.SIMPLEX_SMP_SERVER }}
+          SIMPLEX_XFTP_SERVER: ${{ secrets.SIMPLEX_XFTP_SERVER }}
+          APK_ENC_PASSPHRASE: ${{ secrets.APK_ENC_PASSPHRASE }}
         run: |
-          echo "core=android-core-${{ hashFiles('src/**', 'cabal.project', 'simplex-chat.cabal', 'PRIVACY.md', 'flake.nix', 'flake.lock', 'scripts/nix/**', 'scripts/ci/android/build-core.sh') }}" >> "$GITHUB_OUTPUT"
+          presets=$(python3 -c 'import hmac, hashlib, os
+          smp, xftp, key = (os.environ.get(k, "").strip() for k in ("SIMPLEX_SMP_SERVER", "SIMPLEX_XFTP_SERVER", "APK_ENC_PASSPHRASE"))
+          print("upstream" if not (smp or xftp) else hmac.new(key.encode(), (smp + "\n" + xftp).encode(), hashlib.sha256).hexdigest()[:16])')
+          echo "core=android-core-${{ hashFiles('src/**', 'cabal.project', 'simplex-chat.cabal', 'PRIVACY.md', 'flake.nix', 'flake.lock', 'scripts/nix/**', 'scripts/ci/android/build-core.sh', 'scripts/ranupane/**') }}-$presets" >> "$GITHUB_OUTPUT"
 
       - name: Find core library
         id: core
@@ -68,14 +80,38 @@ jobs:
           free -h
           df -h /
 
+      - name: Inject private preset servers
+        env:
+          SIMPLEX_SMP_SERVER: ${{ secrets.SIMPLEX_SMP_SERVER }}
+          SIMPLEX_XFTP_SERVER: ${{ secrets.SIMPLEX_XFTP_SERVER }}
+        run: python3 scripts/ranupane/inject-presets.py
+
       - name: Build core library
         run: scripts/ci/android/build-core.sh ~/core/${{ env.CORE_PKG }}
+
+      # libsimplex.so berisi password server pribadi: artifact core dienkripsi kalau server pribadi di-set
+      - name: Encrypt core library
+        id: corepkg
+        env:
+          SIMPLEX_SMP_SERVER: ${{ secrets.SIMPLEX_SMP_SERVER }}
+          APK_ENC_PASSPHRASE: ${{ secrets.APK_ENC_PASSPHRASE }}
+        run: |
+          pkg=~/core/${{ env.CORE_PKG }}
+          if [ -n "$SIMPLEX_SMP_SERVER" ]; then
+            if [ -z "$APK_ENC_PASSPHRASE" ]; then echo "::error::secret APK_ENC_PASSPHRASE belum di-set"; exit 1; fi
+            printf '%s' "$APK_ENC_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+              --symmetric --cipher-algo AES256 -o "$pkg.gpg" "$pkg"
+            rm "$pkg"
+            pkg="$pkg.gpg"
+          fi
+          ls -la ~/core
+          echo "path=$pkg" >> "$GITHUB_OUTPUT"
 
       - name: Upload core library
         uses: actions/upload-artifact@v7
         with:
           name: ${{ needs.plan.outputs.core }}
-          path: ~/core/${{ env.CORE_PKG }}
+          path: ${{ steps.corepkg.outputs.path }}
           compression-level: 0
           retention-days: 30
           if-no-files-found: error
@@ -101,7 +137,15 @@ jobs:
           github-token: ${{ github.token }}
 
       - name: Install core library
-        run: scripts/ci/android/install-core.sh ~/core/${{ env.CORE_PKG }}
+        env:
+          APK_ENC_PASSPHRASE: ${{ secrets.APK_ENC_PASSPHRASE }}
+        run: |
+          pkg=~/core/${{ env.CORE_PKG }}
+          if [ -f "$pkg.gpg" ]; then
+            printf '%s' "$APK_ENC_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+              -o "$pkg" --decrypt "$pkg.gpg"
+          fi
+          scripts/ci/android/install-core.sh "$pkg"
 
       - name: Setup Java
         uses: actions/setup-java@v5
@@ -143,7 +187,7 @@ jobs:
           apk=$(find apps/multiplatform/android/build -name simplex.apk | head -n 1)
           if [ -z "$apk" ]; then apk=$(find apps/multiplatform/android/build -name 'android-foss-arm64-v8a-release*.apk' ! -name '*unsigned*' | head -n 1); fi
           if [ -z "$apk" ]; then echo "::error::APK tidak ditemukan"; exit 1; fi
-          name="simplex-chat-ranupane-v${version}-arm64.apk"
+          name="simplex-chat-ranupane-v${version}-${{ github.run_number }}-arm64.apk"
           mkdir -p "$RUNNER_TEMP/out"
           cp "$apk" "$RUNNER_TEMP/out/$name"
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
@@ -154,7 +198,6 @@ jobs:
           ls -la "$RUNNER_TEMP/out"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "name=$name" >> "$GITHUB_OUTPUT"
-          echo "tag=ranu-v${version}-${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
       # cek upstream: impor simbol yang tidak ada di Android 8.0 (API 26). Core v7.1.5 resmi juga mengimpor
       # getentropy (API 28), jadi hasilnya hanya peringatan: APK jalan di Android 9+.
@@ -162,37 +205,28 @@ jobs:
         continue-on-error: true
         run: python3 scripts/ci/android/check-imports.py "$RUNNER_TEMP/out/${{ steps.apk.outputs.name }}" arm64-v8a "$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/26"
 
-      - name: Upload APK artifact
+      # APK berisi password server pribadi: hanya versi terenkripsi yang diunggah, umur artifact 2 hari,
+      # tanpa GitHub Release. Dekripsi: gpg --decrypt <file>.gpg > <file> (passphrase = APK_ENC_PASSPHRASE).
+      - name: Encrypt APK
+        env:
+          APK_ENC_PASSPHRASE: ${{ secrets.APK_ENC_PASSPHRASE }}
+          NAME: ${{ steps.apk.outputs.name }}
+        run: |
+          if [ -z "$APK_ENC_PASSPHRASE" ]; then echo "::error::secret APK_ENC_PASSPHRASE belum di-set"; exit 1; fi
+          out="$RUNNER_TEMP/out"
+          mkdir -p "$RUNNER_TEMP/enc"
+          printf '%s' "$APK_ENC_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 -o "$RUNNER_TEMP/enc/$NAME.gpg" "$out/$NAME"
+          cp "$out/$NAME.sha256" "$RUNNER_TEMP/enc/"
+          ls -la "$RUNNER_TEMP/enc"
+
+      - name: Upload encrypted APK artifact
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ steps.apk.outputs.name }}
+          name: ${{ steps.apk.outputs.name }}.gpg
           path: |
-            ${{ runner.temp }}/out/${{ steps.apk.outputs.name }}
-            ${{ runner.temp }}/out/${{ steps.apk.outputs.name }}.sha256
+            ${{ runner.temp }}/enc/${{ steps.apk.outputs.name }}.gpg
+            ${{ runner.temp }}/enc/${{ steps.apk.outputs.name }}.sha256
           compression-level: 0
-          retention-days: 30
+          retention-days: 2
           if-no-files-found: error
-
-      - name: GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.apk.outputs.tag }}
-          NAME: ${{ steps.apk.outputs.name }}
-          VERSION: ${{ steps.apk.outputs.version }}
-        run: |
-          out="$RUNNER_TEMP/out"
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" "$out/$NAME" "$out/$NAME.sha256" --clobber
-          else
-            cat > "$RUNNER_TEMP/notes.md" << EOF
-          APK Android SimpleX Chat v${VERSION} (arm64-v8a) hasil build branch \`main\` repo ini, ditandatangani keystore milik Ranupane (bukan key resmi SimpleX).
-
-          - Commit: ${GITHUB_SHA}
-          - Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
-
-          Kalau sebelumnya terpasang APK resmi SimpleX, export database dulu dari app, uninstall, lalu install APK ini. Update berikutnya dari repo ini bisa langsung dipasang tanpa uninstall.
-          EOF
-            gh release create "$TAG" "$out/$NAME" "$out/$NAME.sha256" --target "$GITHUB_SHA" \
-              --title "SimpleX Chat Ranupane v${VERSION} (build ${{ github.run_number }})" \
-              --notes-file "$RUNNER_TEMP/notes.md" --latest
-          fi
