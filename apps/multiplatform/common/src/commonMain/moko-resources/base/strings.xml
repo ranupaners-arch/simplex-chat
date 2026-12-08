@@ -3384,4 +3384,5 @@
   <string name="call_recording_storage_permission_desc">Allow storage access for bubuLand in system settings to save call recordings to the gallery.</string>
   <string name="notifications_mode_push">Push (Firebase)</string>
   <string name="notifications_mode_push_desc">Notifications arrive instantly through Firebase without a background service, saving battery. Google only sees when a notification is sent, not who it is from or the message.</string>
+  <string name="onboarding_notifications_mode_push_desc_short">Instant via Firebase, no background service</string>
 </resources>
