@@ -174,6 +174,7 @@ jobs:
           echo "compression.level=5" > local.properties
           ./gradlew --no-daemon --console=plain -Psimplex.assets.dir=../../assets \
             -Pandroid.injected.build.abi=arm64-v8a \
+            -Pandroid.injected.testOnly=false \
             -Pandroid.injected.signing.store.file="$RUNNER_TEMP/ranupane.p12" \
             -Pandroid.injected.signing.store.password="$KS_PASS" \
             -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
@@ -198,6 +199,10 @@ jobs:
           "$aapt" dump badging "$RUNNER_TEMP/out/$name" | tee "$RUNNER_TEMP/out/badging.txt" | grep -E "^(package|application-label:|launchable-activity)"
           grep -q "^package: name='dev.kukerjain.chat'" "$RUNNER_TEMP/out/badging.txt" || { echo "::error::package ID bukan dev.kukerjain.chat"; exit 1; }
           grep -q "^application-label:'bubuLand'" "$RUNNER_TEMP/out/badging.txt" || { echo "::error::label app bukan bubuLand"; exit 1; }
+          # flag -Pandroid.injected.* dari IDE membuat AGP menandai APK testOnly, sehingga HP menolak instalasi
+          aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -n 1)
+          "$aapt2" dump xmltree --file AndroidManifest.xml "$RUNNER_TEMP/out/$name" > "$RUNNER_TEMP/out/manifest.txt"
+          if grep -q 'testOnly(0x01010272)=true' "$RUNNER_TEMP/out/manifest.txt"; then echo "::error::APK ditandai testOnly=true, tidak bisa diinstal"; exit 1; fi
           unzip -l "$RUNNER_TEMP/out/$name" | grep -E ' lib/'
           (cd "$RUNNER_TEMP/out" && sha256sum "$name" > "$name.sha256")
           ls -la "$RUNNER_TEMP/out"
