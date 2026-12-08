@@ -210,24 +210,7 @@ fun ModalData.NetworkAndServersView(closeNetworkAndServers: () -> Unit) {
 
     AppBarTitle(stringResource(MR.strings.network_and_servers))
     // TODO: Review this and socks.
-    if (!chatModel.desktopNoUserNoRemote) {
-      SectionView(generalGetString(MR.strings.network_preset_servers_title)) {
-        userServers.value.forEachIndexed { index, srv ->
-          srv.operator?.let { ServerOperatorRow(index, it, currUserServers, userServers, serverErrors, serverWarnings, currentRemoteHost?.remoteHostId) }
-        }
-      }
-      if (conditionsAction != null && anyOperatorEnabled.value) {
-        ConditionsButton(conditionsAction, rhId = currentRemoteHost?.remoteHostId)
-      }
-      val footerText = if (conditionsAction is UsageConditionsAction.Review && conditionsAction.deadline != null && anyOperatorEnabled.value) {
-        String.format(generalGetString(MR.strings.operator_conditions_will_be_accepted_on), localDate(conditionsAction.deadline))
-      } else null
-
-      if (footerText != null) {
-        SectionTextFooter(footerText)
-      }
-      SectionDividerSpaced()
-    }
+    // bubuLand: operator bawaan SimpleX/Flux dan syaratnya tidak ditampilkan
 
     SectionView(generalGetString(MR.strings.settings_section_title_messages)) {
       val nullOperatorIndex = userServers.value.indexOfFirst { it.operator == null }

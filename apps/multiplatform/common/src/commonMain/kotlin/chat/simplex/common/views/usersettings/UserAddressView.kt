@@ -1,5 +1,6 @@
 package chat.simplex.common.views.usersettings
 
+import chat.simplex.common.BUBU_SHOW_SIMPLEX_NAMES
 import SectionBottomSpacer
 import SectionCardShape
 import SectionDividerSpaced
@@ -371,6 +372,7 @@ private fun UserAddressLayout(
             SectionTextFooter(stringResource(MR.strings.add_your_team_members_to_conversations))
           }
 
+          if (BUBU_SHOW_SIMPLEX_NAMES) {
           SectionDividerSpaced()
           val domain = user?.profile?.contactDomain?.domain
           SectionView(title = if (domain != null) generalGetString(MR.strings.your_simplex_name) else null) {
@@ -402,6 +404,7 @@ private fun UserAddressLayout(
               },
               iconColor = MaterialTheme.colors.secondary
             )
+          }
           }
 
           SectionDividerSpaced()

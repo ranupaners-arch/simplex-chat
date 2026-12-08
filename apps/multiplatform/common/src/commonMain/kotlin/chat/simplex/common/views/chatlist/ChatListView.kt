@@ -243,7 +243,8 @@ fun ChatListView(chatModel: ChatModel, userPickerState: MutableStateFlow<Animate
     // bubuLand: catatan rilis SimpleX disembunyikan, tapi versi terakhir tetap dicatat
     shouldShowWhatsNew(chatModel)
     val showWhatsNew = false
-    val showUpdatedConditions = chatModel.conditions.value.conditionsAction?.shouldShowNotice ?: false
+    // bubuLand: syarat operator SimpleX tidak dipakai
+    val showUpdatedConditions = false
     if (showWhatsNew || showUpdatedConditions) {
       // Requested here, so that the country is known by the time the modal opens
       platform.androidLoadPlayStoreCountry()

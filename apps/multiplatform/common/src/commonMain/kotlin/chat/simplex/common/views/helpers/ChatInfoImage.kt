@@ -1,5 +1,6 @@
 package chat.simplex.common.views.helpers
 
+import chat.simplex.common.BUBU_SHOW_BADGES
 import androidx.compose.desktop.ui.tooling.preview.Preview
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -173,7 +174,7 @@ fun NameWithBadge(
 @Composable
 fun RowScope.NameBadge(badge: LocalBadge?, fontSize: TextUnit = LocalTextStyle.current.fontSize) {
   // a badge that expired over a month ago (ExpiredOld) is not shown
-  if (badge == null || badge.status == BadgeStatus.ExpiredOld) return
+  if (!BUBU_SHOW_BADGES || badge == null || badge.status == BadgeStatus.ExpiredOld) return
   val height = with(LocalDensity.current) { (if (fontSize.isSpecified) fontSize else 14.sp).toDp() } * fontCapHeightRatio
   BadgeGlyph(
     badge,
@@ -190,7 +191,8 @@ fun RowScope.NameBadge(badge: LocalBadge?, fontSize: TextUnit = LocalTextStyle.c
 fun nameBadgeInline(badge: LocalBadge, fontSize: TextUnit, onBadgeClick: (() -> Unit)? = null): InlineTextContent {
   val height = fontSize * fontCapHeightRatio
   return InlineTextContent(
-    Placeholder(height * badgeAspectRatio, height, PlaceholderVerticalAlign.AboveBaseline)
+    // bubuLand: badge disembunyikan, tempatnya dibuat hampir nol
+    Placeholder(if (BUBU_SHOW_BADGES) height * badgeAspectRatio else 0.01.sp, height, PlaceholderVerticalAlign.AboveBaseline)
   ) {
     // the placeholder bottom sits on the baseline and can't extend below it,
     // so the badge is drawn shifted down by badgeBaselineOffsetRatio instead
@@ -200,6 +202,7 @@ fun nameBadgeInline(badge: LocalBadge, fontSize: TextUnit, onBadgeClick: (() -> 
 
 @Composable
 private fun BadgeGlyph(badge: LocalBadge, modifier: Modifier, onBadgeClick: (() -> Unit)? = null) {
+  if (!BUBU_SHOW_BADGES) return
   val mod = modifier.let { if (onBadgeClick != null) it.clickable(onClick = onBadgeClick) else it }
   if (badge.status == BadgeStatus.Failed || badge.status == BadgeStatus.UnknownKey) {
     Icon(painterResource(MR.images.ic_warning_filled), contentDescription = null, tint = WarningOrange, modifier = mod)

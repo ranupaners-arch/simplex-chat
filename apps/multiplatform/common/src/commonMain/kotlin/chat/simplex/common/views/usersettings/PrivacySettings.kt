@@ -1,5 +1,6 @@
 package chat.simplex.common.views.usersettings
 
+import chat.simplex.common.BUBU_SHOW_SIMPLEX_NAMES
 import SectionBottomSpacer
 import SectionItemView
 import SectionDividerSpaced
@@ -140,11 +141,13 @@ fun MorePrivacyView(chatModel: ChatModel) {
             chatModel.draftChatId.value = null
           }
         })
-      SettingsPreferenceItem(
-        painterResource(MR.images.ic_tag),
-        stringResource(MR.strings.verify_simplex_names),
-        chatModel.controller.appPrefs.privacyVerifySimplexNames
-      )
+      if (BUBU_SHOW_SIMPLEX_NAMES) {
+        SettingsPreferenceItem(
+          painterResource(MR.images.ic_tag),
+          stringResource(MR.strings.verify_simplex_names),
+          chatModel.controller.appPrefs.privacyVerifySimplexNames
+        )
+      }
       // hidden until message signing is user-facing (recipient-only stage)
 //      SettingsPreferenceItem(
 //        painterResource(MR.images.ic_verified),
