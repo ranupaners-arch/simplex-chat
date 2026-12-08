@@ -240,7 +240,9 @@ fun ChatListView(chatModel: ChatModel, userPickerState: MutableStateFlow<Animate
 
   LaunchedEffect(Unit) {
     if (noticesShown) return@LaunchedEffect
-    val showWhatsNew = shouldShowWhatsNew(chatModel)
+    // bubuLand: catatan rilis SimpleX disembunyikan, tapi versi terakhir tetap dicatat
+    shouldShowWhatsNew(chatModel)
+    val showWhatsNew = false
     val showUpdatedConditions = chatModel.conditions.value.conditionsAction?.shouldShowNotice ?: false
     if (showWhatsNew || showUpdatedConditions) {
       // Requested here, so that the country is known by the time the modal opens
@@ -1125,20 +1127,6 @@ private fun BoxScope.ChatList(searchText: MutableState<TextFieldValue>, listStat
             }
             is BadgeAlertKind.PrepaidEnding, is BadgeAlertKind.Unknown -> {}
           }
-        }
-      }
-    } else if (chatModel.bannerSlotFree(ChatListBanner.BadgePitch) && !supporterBannerShown.value && noShownBadge() && chatModel.chats.value.size > 3) {
-      item {
-        SideEffect { chatModel.chatListBanner = ChatListBanner.BadgePitch }
-        Box(Modifier.zIndex(1f).padding(16.dp)) {
-          SupportSimpleXBanner(
-            showDismiss = supporterBannerTapped.value,
-            onTap = {
-              appPrefs.supporterBannerTapped.set(true)
-              ModalManager.start.showCustomModal(id = ModalViewId.BADGES) { close -> BadgesView(ModalManager.start, close) }
-            },
-            onDismiss = ::showSupportSimpleXDismissAlert
-          )
         }
       }
     } else if (chatModel.bannerSlotFree(ChatListBanner.GetStake) && crowdfunding && !getStakeBannerDismissed.value) {

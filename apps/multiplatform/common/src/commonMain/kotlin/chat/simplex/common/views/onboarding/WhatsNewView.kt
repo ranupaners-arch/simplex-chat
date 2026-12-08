@@ -1127,13 +1127,8 @@ else
 // Google Play policy restricts promoting investments, so Play builds only show it in the US
 @Composable
 fun crowdfundingAvailable(): Boolean {
-  if (!platform.androidIsPlayStoreBuild) return true
-  if (androidPlayStoreCountry.value == null) {
-    LaunchedEffect(Unit) {
-      if (androidPlayStoreCountry.value == null) platform.androidLoadPlayStoreCountry()
-    }
-  }
-  return androidPlayStoreCountry.value != null && isInUs()
+  // bubuLand: ajakan crowdfunding SimpleX disembunyikan
+  return false
 }
 
 fun isInUs(): Boolean =
