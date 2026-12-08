@@ -1,6 +1,6 @@
 name: android-ranupane
 
-# Build APK Android bubuLand (arm64-v8a, release, applicationId dev.kukerjain.chat) dari branch main dan feat/bubuland, ditandatangani keystore milik Ranupane,
+# Build APK Android bubuLand (arm64-v8a, release, applicationId id.web.encryptchat) dari branch main dan feat/bubuland, ditandatangani keystore milik Ranupane,
 # lalu dienkripsi (gpg, secret APK_ENC_PASSPHRASE) dan diunggah sebagai artifact berumur pendek.
 # Server pribadi (secret SIMPLEX_SMP_SERVER dan SIMPLEX_XFTP_SERVER, berisi password) diisi ke preset core
 # lewat scripts/ranupane/inject-presets.py, jadi APK dan core library TIDAK boleh dipublikasikan tanpa enkripsi:
@@ -197,7 +197,7 @@ jobs:
           grep -q 'CN=Ranupane Rimba Argana' "$RUNNER_TEMP/out/certs.txt"
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -n 1)
           "$aapt" dump badging "$RUNNER_TEMP/out/$name" | tee "$RUNNER_TEMP/out/badging.txt" | grep -E "^(package|application-label:|launchable-activity)"
-          grep -q "^package: name='dev.kukerjain.chat'" "$RUNNER_TEMP/out/badging.txt" || { echo "::error::package ID bukan dev.kukerjain.chat"; exit 1; }
+          grep -q "^package: name='id.web.encryptchat'" "$RUNNER_TEMP/out/badging.txt" || { echo "::error::package ID bukan id.web.encryptchat"; exit 1; }
           grep -q "^application-label:'bubuLand'" "$RUNNER_TEMP/out/badging.txt" || { echo "::error::label app bukan bubuLand"; exit 1; }
           # flag -Pandroid.injected.* dari IDE membuat AGP menandai APK testOnly, sehingga HP menolak instalasi
           aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -n 1)

@@ -3,7 +3,7 @@
 Panduan untuk coding agent (Claude Code / Codex) di repo ini.
 
 ## App
-- Nama: **bubuLand**. `applicationId` = `dev.kukerjain.chat` (sudah di branch `feat/bubuland`, belum di `main`).
+- Nama: **bubuLand**. `applicationId` = `id.web.encryptchat` (dari domain `encryptchat.web.id`). Build debug tetap `dev.kukerjain.chat.debug`.
 - Namespace/package Kotlin tetap `chat.simplex.app`. Jangan rename package, class, atau nama file kode.
 - Core = Haskell (`src/`). Jangan ubah protokol/logika core demi branding.
 - URI protokol (`simplex:/…`, `simplexchat:`) dan format alamat server (`smp://`, `xftp://`) **harus tetap jalan**. Jangan hapus `<data android:scheme/host>` di `apps/multiplatform/android/src/main/AndroidManifest.xml`.
@@ -17,7 +17,7 @@ Panduan untuk coding agent (Claude Code / Codex) di repo ini.
   2. Build **hanya** lewat GitHub Actions (`.github/workflows/android-ranupane.yml`, trigger push ke `main`/`feat/bubuland` atau `workflow_dispatch`). Jangan build di VPS.
   3. APK preview (artifact `.gpg`, 2 hari) di-decrypt, diverifikasi, lalu di-upload ke Drive privat.
   4. Merge ke `main` hanya setelah Ranupane setuju (tes visual/install).
-- **CI check:** workflow gagal kalau APK `testOnly=true` dan kalau package/label bukan `dev.kukerjain.chat`/`bubuLand`. Pertahankan cek ini dan flag `-Pandroid.injected.testOnly=false`.
+- **CI check:** workflow gagal kalau APK `testOnly=true` dan kalau package/label bukan `id.web.encryptchat`/`bubuLand`. Pertahankan cek ini dan flag `-Pandroid.injected.testOnly=false`.
 - Jangan hapus fitur yang ada; adaptasi/rebrand saja. Verifikasi build CI hijau sebelum bilang selesai.
 
 ## Tugas pertama: hapus branding SimpleX dari app Android
@@ -58,5 +58,5 @@ Kalau ragu soal perilaku/fitur (mis. sembunyikan vs hapus entry UI), tanya Ranup
 
 ### Selesai kalau
 - Tidak ada teks/logo "SimpleX" yang terlihat user di Android (kecuali identifier kode, scheme `simplex:/`, format server, LICENSE/copyright).
-- Package `dev.kukerjain.chat`, label `bubuLand`, `testOnly=false`, link undangan tetap bisa dibuka.
+- Package `id.web.encryptchat`, label `bubuLand`, `testOnly=false`, link undangan tetap bisa dibuka.
 - Build CI `android-ranupane` hijau, APK preview ada di Drive privat, belum di-merge ke `main`.

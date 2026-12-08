@@ -12,7 +12,8 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "dev.kukerjain.chat"
+        // bubuLand: ID APK utama dari domain encryptchat.web.id
+        applicationId = "id.web.encryptchat"
         namespace = "chat.simplex.app"
         minSdk = 26
         targetSdk = 36
@@ -31,7 +32,7 @@ android {
             }
         }
         manifestPlaceholders["app_name"] = "@string/app_name"
-        manifestPlaceholders["provider_authorities"] = "dev.kukerjain.chat.provider"
+        manifestPlaceholders["provider_authorities"] = "\${applicationId}.provider"
         manifestPlaceholders["extract_native_libs"] = rootProject.extra["compression.level"] as Int != 0
     }
 
@@ -52,12 +53,12 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = rootProject.extra["application_id.suffix"] as String
+            // bubuLand: ID build debug diatur tetap di androidComponents di bawah, tidak pakai sufiks
             isDebuggable = rootProject.extra["enable_debuggable"] as Boolean
             manifestPlaceholders["app_name"] = rootProject.extra["app.name"] as String
             buildConfigField("boolean", "UI_PREVIEW", (rootProject.extra["ui_preview"] as Boolean).toString())
             // Provider can"t be the same for different apps on the same device
-            manifestPlaceholders["provider_authorities"] = "dev.kukerjain.chat${rootProject.extra["application_id.suffix"]}.provider"
+            manifestPlaceholders["provider_authorities"] = "\${applicationId}.provider"
         }
         release {
             buildConfigField("boolean", "UI_PREVIEW", "false")
@@ -142,6 +143,13 @@ android {
                 }
             }
         }
+    }
+}
+
+// bubuLand: build debug tetap pakai ID lama supaya bisa terpasang berdampingan dengan APK utama
+androidComponents {
+    onVariants(selector().withBuildType("debug")) { variant ->
+        variant.applicationId.set("dev.kukerjain.chat.debug")
     }
 }
 
