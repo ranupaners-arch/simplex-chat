@@ -3072,4 +3072,6 @@
     <string name="call_recording_failed">Gagal merekam. %s</string>
     <string name="call_recording_storage_permission_title">Izin penyimpanan diperlukan</string>
     <string name="call_recording_storage_permission_desc">Izinkan akses penyimpanan untuk bubuLand di pengaturan sistem agar rekaman panggilan bisa disimpan ke galeri.</string>
+    <string name="notifications_mode_push">Push (Firebase)</string>
+    <string name="notifications_mode_push_desc">Notifikasi langsung masuk lewat Firebase tanpa layanan latar belakang, sehingga hemat baterai. Google hanya tahu kapan notifikasi dikirim, bukan pengirim atau isi pesannya.</string>
 </resources>

@@ -2795,6 +2795,28 @@ object ChatController {
     return ok
   }
 
+  // bubuLand: push FCM. Status token tidak diparse, cukup tanda berhasil/gagal.
+  suspend fun apiRegisterFcmToken(token: String): Boolean {
+    val r = sendCmd(null, CC.ApiRegisterFcmToken(token))
+    if (r is API.Result) return true
+    Log.e(TAG, "apiRegisterFcmToken bad response: ${r.responseType} ${r.details}")
+    return false
+  }
+
+  suspend fun apiVerifyFcmToken(token: String, nonce: String, code: String): Boolean {
+    val r = sendCmd(null, CC.ApiVerifyFcmToken(token, nonce, code))
+    if (r.result is CR.CmdOk) return true
+    Log.e(TAG, "apiVerifyFcmToken bad response: ${r.responseType} ${r.details}")
+    return false
+  }
+
+  suspend fun apiDeleteFcmToken(token: String): Boolean {
+    val r = sendCmd(null, CC.ApiDeleteFcmToken(token))
+    if (r.result is CR.CmdOk) return true
+    Log.e(TAG, "apiDeleteFcmToken bad response: ${r.responseType} ${r.details}")
+    return false
+  }
+
   suspend fun apiGetVersion(): CoreVersionInfo? {
     val r = sendCmd(null, CC.ShowVersion())
     if (r is API.Result && r.res is CR.VersionInfo) return r.res.versionInfo
@@ -4195,6 +4217,10 @@ sealed class CC {
   class ApiGetBadgeState(val userId: Long): CC()
   class ApiGetBadgeLedger(val userId: Long, val badgePurchaseId: Long): CC()
   class ApiAckBadgeAlert(val userId: Long, val badgePurchaseId: Long, val alertKind: BadgeAlertKind, val snooze: Boolean, val episode: String): CC()
+  // bubuLand: token push FCM
+  class ApiRegisterFcmToken(val token: String): CC()
+  class ApiVerifyFcmToken(val token: String, val nonce: String, val code: String): CC()
+  class ApiDeleteFcmToken(val token: String): CC()
   // misc
   class ShowVersion(): CC()
   class ResetAgentServersStats(): CC()
@@ -4423,6 +4449,9 @@ sealed class CC {
     is ApiGetBadgeState -> "/_badge state $userId"
     is ApiGetBadgeLedger -> "/_badge ledger $userId $badgePurchaseId"
     is ApiAckBadgeAlert -> "/_badge ack $userId $badgePurchaseId ${badgeAlertKindParam(alertKind)} ${onOff(snooze)} $episode"
+    is ApiRegisterFcmToken -> "/_ntf register fcm $token INSTANT"
+    is ApiVerifyFcmToken -> "/_ntf verify fcm $token $nonce $code"
+    is ApiDeleteFcmToken -> "/_ntf delete fcm $token"
     is ShowVersion -> "/version"
     is ResetAgentServersStats -> "/reset servers stats"
     is GetAgentSubsTotal -> "/get subs total $userId"
@@ -4610,6 +4639,9 @@ sealed class CC {
     is ApiGetBadgeState -> "apiGetBadgeState"
     is ApiGetBadgeLedger -> "apiGetBadgeLedger"
     is ApiAckBadgeAlert -> "apiAckBadgeAlert"
+    is ApiRegisterFcmToken -> "apiRegisterFcmToken"
+    is ApiVerifyFcmToken -> "apiVerifyFcmToken"
+    is ApiDeleteFcmToken -> "apiDeleteFcmToken"
     is ShowVersion -> "showVersion"
     is ResetAgentServersStats -> "resetAgentServersStats"
     is GetAgentSubsTotal -> "getAgentSubsTotal"
@@ -8736,7 +8768,8 @@ sealed class RemoteCtrlError {
 
 // Spec: spec/services/notifications.md#NotificationsMode
 enum class NotificationsMode() {
-  OFF, PERIODIC, SERVICE, /*INSTANT - for Firebase notifications */;
+  // bubuLand: PUSH = notifikasi lewat Firebase Cloud Messaging, tanpa layanan latar belakang
+  OFF, PERIODIC, SERVICE, PUSH;
 
   companion object {
     val default: NotificationsMode = SERVICE
@@ -8973,7 +9006,7 @@ enum class AppSettingsNotificationMode {
   companion object {
     fun from(mode: NotificationsMode): AppSettingsNotificationMode =
       when (mode) {
-        NotificationsMode.SERVICE -> INSTANT
+        NotificationsMode.SERVICE, NotificationsMode.PUSH -> INSTANT
         NotificationsMode.PERIODIC -> PERIODIC
         NotificationsMode.OFF -> OFF
       }

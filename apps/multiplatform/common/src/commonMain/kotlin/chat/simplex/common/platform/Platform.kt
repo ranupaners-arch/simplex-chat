@@ -52,6 +52,8 @@ interface PlatformInterface {
   val androidApiLevel: Int? get() = null
   // The build distributed via Google Play, which has to follow its policies
   val androidIsPlayStoreBuild: Boolean get() = false
+  // bubuLand: push FCM tersedia (konfigurasi Firebase ada di build dan Google Play Services terpasang)
+  val androidPushAvailable: Boolean get() = false
   @Composable fun androidLockPortraitOrientation() {}
   suspend fun androidAskToAllowBackgroundCalls(): Boolean = true
   @Composable fun desktopShowAppUpdateNotice() {}

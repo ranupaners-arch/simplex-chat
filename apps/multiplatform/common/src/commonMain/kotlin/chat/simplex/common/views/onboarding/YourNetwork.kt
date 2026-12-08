@@ -193,7 +193,7 @@ private fun ConfigureRoutersButton(serverOperators: State<List<ServerOperator>>,
 @Composable
 private fun ConfigureNotificationsButton(notificationMode: State<NotificationsMode>, onClick: () -> Unit) {
   val icon = when (notificationMode.value) {
-    NotificationsMode.SERVICE -> MR.images.ic_bolt
+    NotificationsMode.SERVICE, NotificationsMode.PUSH -> MR.images.ic_bolt
     NotificationsMode.PERIODIC -> MR.images.ic_timer
     NotificationsMode.OFF -> MR.images.ic_bolt_off
   }

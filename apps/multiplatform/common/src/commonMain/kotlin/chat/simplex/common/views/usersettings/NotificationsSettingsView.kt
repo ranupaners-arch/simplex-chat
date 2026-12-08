@@ -113,6 +113,15 @@ private fun notificationModes(): List<ValueTitleDesc<NotificationsMode>> {
       AnnotatedString(generalGetString(MR.strings.notifications_mode_service_desc)),
     )
   )
+  if (platform.androidPushAvailable) {
+    res.add(
+      ValueTitleDesc(
+        NotificationsMode.PUSH,
+        generalGetString(MR.strings.notifications_mode_push),
+        AnnotatedString(generalGetString(MR.strings.notifications_mode_push_desc)),
+      )
+    )
+  }
   return res
 }
 
