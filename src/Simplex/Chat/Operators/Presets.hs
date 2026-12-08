@@ -5,6 +5,7 @@
 
 module Simplex.Chat.Operators.Presets where
 
+import Data.ByteString.Char8 (ByteString)
 import Data.List.NonEmpty (NonEmpty)
 import qualified Data.List.NonEmpty as L
 import Simplex.Chat.Library.Internal (simplexChatImage)
@@ -14,6 +15,37 @@ import Simplex.Messaging.Agent.Env.SQLite (ServerRoles (..), allRoles)
 import Simplex.Messaging.Agent.Store.Entity
 import Simplex.Messaging.Encoding.String
 import Simplex.Messaging.Protocol (ProtocolType (..), SMPServer)
+
+-- Server pribadi Ranupane (SMP dan XFTP, lengkap dengan password).
+-- Sengaja kosong di repo: workflow android-ranupane.yml mengisinya dari GitHub Secret
+-- (scripts/ranupane/inject-presets.py) sebelum build core. Kosong = preset upstream tidak berubah.
+ranupaneSMPServers :: [ByteString]
+ranupaneSMPServers = []
+
+ranupaneXFTPServers :: [ByteString]
+ranupaneXFTPServers = []
+
+-- | Kalau server pribadi diisi, operator SimpleX Chat dan Flux dimatikan untuk instalasi baru
+-- dan server pribadi jadi preset tanpa operator ("server Anda") untuk pesan dan file.
+withRanupanePresets :: NonEmpty PresetOperator -> NonEmpty PresetOperator
+withRanupanePresets ops = case (ranupaneSMPServers, ranupaneXFTPServers) of
+  (_ : _, _ : _) -> L.map disableOp ops <> [ranupaneOp]
+  _ -> ops
+  where
+    disableOp op = (op :: PresetOperator) {operator = disableOperator <$> pOperator op}
+    disableOperator o = (o :: ServerOperator' 'DBNew) {enabled = False}
+    ranupaneOp =
+      PresetOperator
+        { operator = Nothing,
+          smp = map (presetServer True . decodeServer) ranupaneSMPServers,
+          useSMP = 0,
+          xftp = map (presetServer True . decodeServer) ranupaneXFTPServers,
+          useXFTP = 0,
+          chatRelays = [],
+          useChatRelays = 0
+        }
+    decodeServer :: StrEncoding a => ByteString -> a
+    decodeServer s = either (\e -> error $ "ranupane preset server: " <> e) id $ strDecode s
 
 operatorSimpleXChat :: NewServerOperator
 operatorSimpleXChat =

@@ -83,6 +83,7 @@ defaultChatConfig =
       presetServers =
         PresetServers
           { operators =
+              withRanupanePresets
               [ PresetOperator
                   { operator = Just operatorSimpleXChat,
                     smp = simplexChatSMPServers,
