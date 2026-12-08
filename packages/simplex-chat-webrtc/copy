@@ -4,6 +4,7 @@
 mkdir -p dist/{android,desktop,desktop/images} 2>/dev/null
 cp ./src/android/call.html ./dist/android/call.html
 cp ./src/android/style.css ./dist/android/style.css
+cp ./src/android/recorder.js ./dist/android/recorder.js
 cp ./src/desktop/call.html ./dist/desktop/call.html
 cp ./src/desktop/style.css ./dist/desktop/style.css
 cp ./src/desktop/images/* ./dist/desktop/images/
@@ -15,6 +16,7 @@ cp ./src/ui.js ./dist/ui.js
 mkdir -p ../../apps/multiplatform/common/src/commonMain/resources/assets/www/{android,desktop,desktop/images} 2>/dev/null
 cp ./src/android/call.html ../../apps/multiplatform/common/src/commonMain/resources/assets/www/android/call.html
 cp ./src/android/style.css ../../apps/multiplatform/common/src/commonMain/resources/assets/www/android/style.css
+cp ./src/android/recorder.js ../../apps/multiplatform/common/src/commonMain/resources/assets/www/android/recorder.js
 cp ./src/desktop/call.html ../../apps/multiplatform/common/src/commonMain/resources/assets/www/desktop/call.html
 cp ./src/desktop/style.css ../../apps/multiplatform/common/src/commonMain/resources/assets/www/desktop/style.css
 cp ./src/desktop/images/* ../../apps/multiplatform/common/src/commonMain/resources/assets/www/desktop/images/
