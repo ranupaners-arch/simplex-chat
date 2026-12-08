@@ -6,12 +6,16 @@ import android.content.Context
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.work.*
+import chat.simplex.app.model.NtfManager
 import chat.simplex.common.model.ChatController
 import chat.simplex.common.model.NotificationsMode
 import chat.simplex.common.platform.Log
 import chat.simplex.common.platform.TAG
+import chat.simplex.common.views.helpers.AlertManager
 import chat.simplex.common.views.helpers.DBMigrationResult
+import chat.simplex.common.views.helpers.generalGetString
 import chat.simplex.common.views.helpers.withLongRunningApi
+import chat.simplex.res.*
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailabilityLight
 import com.google.firebase.FirebaseApp
@@ -30,6 +34,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 object FcmPush {
   private const val PREFS = "bubuland_fcm"
   private const val PREF_TOKEN = "token"
+  private const val PREF_BATTERY_ASKED = "battery_asked"
 
   private val configured: Boolean
     get() = BuildConfig.FCM_APP_ID.isNotEmpty() && BuildConfig.FCM_PROJECT_ID.isNotEmpty()
@@ -98,6 +103,25 @@ object FcmPush {
     }
   }
 
+  /**
+   * App yang sering dimatikan HP harus bangun dari nol saat push datang (lebih lambat).
+   * Minta sekali agar bubuLand tidak dibatasi baterai; [force] = dari tombol di pengaturan.
+   */
+  fun askBatteryIfNeeded(force: Boolean = false) {
+    if (SimplexService.isBackgroundAllowed()) return
+    if (!force && prefs().getBoolean(PREF_BATTERY_ASKED, false)) return
+    prefs().edit().putBoolean(PREF_BATTERY_ASKED, true).apply()
+    AlertManager.shared.showAlertDialog(
+      title = generalGetString(MR.strings.push_battery_title),
+      text = generalGetString(MR.strings.push_battery_desc),
+      confirmText = generalGetString(MR.strings.push_battery_allow),
+      onConfirm = {
+        if (!SimplexService.isIgnoringBatteryOptimizations()) SimplexService.askAboutIgnoringBatteryOptimization()
+        else SimplexService.askToUnrestrictBackground()
+      }
+    )
+  }
+
   /** Mode lain dipilih: hapus token dari server notifikasi dan dari Firebase. */
   fun disable() {
     val token = savedToken ?: return
@@ -131,6 +155,8 @@ class FcmService : FirebaseMessagingService() {
       val code = data["verification"]
       if (nonce != null && code != null) FcmPush.verify(nonce, code)
     } else {
+      // bubuLand: tampilkan "Pesan baru" langsung, diganti isi asli setelah pesan diambil
+      if (data["type"] == "message") NtfManager.showPushPlaceholder()
       // proses app sudah dimulai (SimplexApp.onCreate memulai chat); worker menjaganya tetap hidup sampai pesan diterima
       PushFetchWorker.start(this)
     }
@@ -166,6 +192,8 @@ class PushFetchWork(context: Context, params: WorkerParameters): CoroutineWorker
         delay(1_000)
       }
     }
+    // tidak ada pesan yang ditampilkan (mis. sudah dibaca di app): hapus notifikasi sementara
+    NtfManager.cancelPushPlaceholder()
     return Result.success()
   }
 

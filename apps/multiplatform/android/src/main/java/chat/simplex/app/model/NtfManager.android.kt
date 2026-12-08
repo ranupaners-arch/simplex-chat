@@ -52,6 +52,32 @@ object NtfManager {
   private var prevNtfTime = mutableMapOf<Pair<Long, ChatId>, Long>()
   private val msgNtfTimeoutMs = 30000L
 
+  // bubuLand: notifikasi sementara saat push FCM datang, diganti notifikasi asli setelah pesan diambil
+  private const val PushPlaceholderId: Int = -2
+  @Volatile private var pushPlaceholderShownAt: Long = 0
+
+  fun showPushPlaceholder() {
+    // app terbuka: pesan langsung tampil sendiri
+    if (isAppOnForeground) return
+    if (ActivityCompat.checkSelfPermission(SimplexApp.context, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+    val builder = NotificationCompat.Builder(context, MessageChannel)
+      .setContentTitle(generalGetString(MR.strings.app_name))
+      .setContentText(generalGetString(MR.strings.notification_preview_new_message))
+      .setPriority(NotificationCompat.PRIORITY_HIGH)
+      .setSmallIcon(R.drawable.ntf_icon)
+      .setColor(0x88FFFF)
+      .setAutoCancel(true)
+      .setContentIntent(chatPendingIntent(ShowChatsAction, null))
+    pushPlaceholderShownAt = Clock.System.now().toEpochMilliseconds()
+    NotificationManagerCompat.from(context).notify(PushPlaceholderId, builder.build())
+  }
+
+  fun cancelPushPlaceholder() {
+    if (pushPlaceholderShownAt == 0L) return
+    pushPlaceholderShownAt = 0
+    manager.cancel(PushPlaceholderId)
+  }
+
   init {
     if (areNotificationsEnabledInSystem()) createNtfChannelsMaybeShowAlert()
   }
@@ -105,6 +131,10 @@ object NtfManager {
     val now = Clock.System.now().toEpochMilliseconds()
     val recentNotification = (now - prevNtfTime.getOrDefault(user.userId to chatId, 0) < msgNtfTimeoutMs)
     prevNtfTime[user.userId to chatId] = now
+    // bubuLand: notifikasi sementara sudah berbunyi, notifikasi asli tidak perlu berbunyi lagi
+    val placeholderShownAt = pushPlaceholderShownAt
+    val afterPlaceholder = placeholderShownAt != 0L && now - placeholderShownAt < msgNtfTimeoutMs
+    cancelPushPlaceholder()
     val previewMode = appPreferences.notificationPreviewMode.get()
     val title = if (previewMode == NotificationPreviewMode.HIDDEN.name) generalGetString(MR.strings.notification_preview_somebody) else displayName
     val content = if (previewMode != NotificationPreviewMode.MESSAGE.name) generalGetString(MR.strings.notification_preview_new_message) else msgText
@@ -125,7 +155,7 @@ object NtfManager {
       .setAutoCancel(true)
       .setVibrate(if (actions.isEmpty()) null else longArrayOf(0, 250, 250, 250))
       .setContentIntent(chatPendingIntent(OpenChatAction, user.userId, chatId))
-      .setSilent(if (actions.isEmpty()) recentNotification else false)
+      .setSilent(if (actions.isEmpty()) recentNotification || afterPlaceholder else false)
 
     for (action in actions) {
       val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -158,6 +188,7 @@ object NtfManager {
   }
 
   fun notifyCallInvitation(invitation: RcvCallInvitation): Boolean {
+    cancelPushPlaceholder()
     val keyguardManager = getKeyguardManager(context)
     Log.d(
       TAG,
