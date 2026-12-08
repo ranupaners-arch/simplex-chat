@@ -3066,4 +3066,10 @@
     <string name="v7_1_4_security_audit_descr">Minta kontak Anda untuk memperbarui aplikasi.</string>
     <string name="v7_1_4_security_audit_link">Laporannya dipublikasikan di sini.</string>
     <string name="developed_by_ranupanedev">Dikembangkan oleh RanupaneDev</string>
+    <string name="call_recording_start">Rekam panggilan</string>
+    <string name="call_recording_stop">Hentikan rekaman</string>
+    <string name="call_recording_saved">Rekaman tersimpan di galeri</string>
+    <string name="call_recording_failed">Gagal merekam. %s</string>
+    <string name="call_recording_storage_permission_title">Izin penyimpanan diperlukan</string>
+    <string name="call_recording_storage_permission_desc">Izinkan akses penyimpanan untuk bubuLand di pengaturan sistem agar rekaman panggilan bisa disimpan ke galeri.</string>
 </resources>

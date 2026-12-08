@@ -3376,4 +3376,10 @@
   <string name="v7_1_4_security_audit_link">The report is published here.</string>
   <!-- bubuLand -->
   <string name="developed_by_ranupanedev">Developed by RanupaneDev</string>
+  <string name="call_recording_start">Record call</string>
+  <string name="call_recording_stop">Stop recording</string>
+  <string name="call_recording_saved">Recording saved to gallery</string>
+  <string name="call_recording_failed">Recording failed. %s</string>
+  <string name="call_recording_storage_permission_title">Storage permission needed</string>
+  <string name="call_recording_storage_permission_desc">Allow storage access for bubuLand in system settings to save call recordings to the gallery.</string>
 </resources>
