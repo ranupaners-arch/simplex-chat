@@ -48,11 +48,12 @@ jobs:
         env:
           SIMPLEX_SMP_SERVER: ${{ secrets.SIMPLEX_SMP_SERVER }}
           SIMPLEX_XFTP_SERVER: ${{ secrets.SIMPLEX_XFTP_SERVER }}
+          SIMPLEX_NTF_SERVER: ${{ secrets.SIMPLEX_NTF_SERVER }}
           APK_ENC_PASSPHRASE: ${{ secrets.APK_ENC_PASSPHRASE }}
         run: |
           presets=$(python3 -c 'import hmac, hashlib, os
-          smp, xftp, key = (os.environ.get(k, "").strip() for k in ("SIMPLEX_SMP_SERVER", "SIMPLEX_XFTP_SERVER", "APK_ENC_PASSPHRASE"))
-          print("upstream" if not (smp or xftp) else hmac.new(key.encode(), (smp + "\n" + xftp).encode(), hashlib.sha256).hexdigest()[:16])')
+          smp, xftp, ntf, key = (os.environ.get(k, "").strip() for k in ("SIMPLEX_SMP_SERVER", "SIMPLEX_XFTP_SERVER", "SIMPLEX_NTF_SERVER", "APK_ENC_PASSPHRASE"))
+          print("upstream" if not (smp or xftp) else hmac.new(key.encode(), (smp + "\n" + xftp + "\n" + ntf).encode(), hashlib.sha256).hexdigest()[:16])')
           echo "core=android-core-${{ hashFiles('src/**', 'cabal.project', 'simplex-chat.cabal', 'PRIVACY.md', 'flake.nix', 'flake.lock', 'scripts/nix/**', 'scripts/ci/android/build-core.sh', 'scripts/ranupane/**') }}-$presets" >> "$GITHUB_OUTPUT"
 
       - name: Find core library
@@ -85,6 +86,7 @@ jobs:
         env:
           SIMPLEX_SMP_SERVER: ${{ secrets.SIMPLEX_SMP_SERVER }}
           SIMPLEX_XFTP_SERVER: ${{ secrets.SIMPLEX_XFTP_SERVER }}
+          SIMPLEX_NTF_SERVER: ${{ secrets.SIMPLEX_NTF_SERVER }}
         run: python3 scripts/ranupane/inject-presets.py
 
       - name: Build core library

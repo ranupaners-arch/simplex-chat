@@ -15,6 +15,8 @@ PRESETS = "src/Simplex/Chat/Operators/Presets.hs"
 SERVER_RE = {
     "smp": re.compile(r"^smp://[A-Za-z0-9_-]{43}=?:[A-Za-z0-9_.~!$&'()*+,;=-]+@[a-z0-9.-]+(,[a-z0-9.-]+)*(:[0-9]{1,5})?$"),
     "xftp": re.compile(r"^xftp://[A-Za-z0-9_-]{43}=?:[A-Za-z0-9_.~!$&'()*+,;=-]+@[a-z0-9.-]+(,[a-z0-9.-]+)*(:[0-9]{1,5})?$"),
+    # server notifikasi tanpa password
+    "ntf": re.compile(r"^ntf://[A-Za-z0-9_-]{43}=?@[a-z0-9.-]+(,[a-z0-9.-]+)*(:[0-9]{1,5})?$"),
 }
 
 
@@ -23,6 +25,8 @@ def servers(env, proto):
     for s in srvs:
         if not SERVER_RE[proto].match(s):
             sys.exit(f"::error::{env} bukan alamat {proto}://fingerprint:password@host[:port] yang valid")
+        if proto == "ntf":
+            continue
         # password = bagian setelah fingerprint sampai '@'
         password = s.split("://", 1)[1].split("@", 1)[0].split(":", 1)[1]
         print(f"::add-mask::{password}", flush=True)
@@ -40,6 +44,7 @@ def inject(src, name, srvs):
 def main():
     smp = servers("SIMPLEX_SMP_SERVER", "smp")
     xftp = servers("SIMPLEX_XFTP_SERVER", "xftp")
+    ntf = servers("SIMPLEX_NTF_SERVER", "ntf")
     if not smp and not xftp:
         print("server pribadi tidak di-set: memakai preset upstream")
         return
@@ -49,9 +54,11 @@ def main():
         src = f.read()
     src = inject(src, "ranupaneSMPServers", smp)
     src = inject(src, "ranupaneXFTPServers", xftp)
+    if ntf:
+        src = inject(src, "ranupaneNtfServers", ntf)
     with open(PRESETS, "w", encoding="utf-8") as f:
         f.write(src)
-    print(f"server pribadi diisi ke {PRESETS}: {len(smp)} SMP, {len(xftp)} XFTP")
+    print(f"server pribadi diisi ke {PRESETS}: {len(smp)} SMP, {len(xftp)} XFTP, {len(ntf)} NTF")
 
 
 if __name__ == "__main__":
