@@ -150,6 +150,13 @@ fun SimpleXInfoLayout(
           lineHeight = 20.sp,
           modifier = Modifier.padding(top = DEFAULT_PADDING_HALF)
         )
+        Text(
+          stringResource(MR.strings.developed_by_ranupanedev),
+          style = MaterialTheme.typography.caption,
+          color = MaterialTheme.colors.secondary,
+          textAlign = TextAlign.Center,
+          modifier = Modifier.padding(top = DEFAULT_PADDING_HALF)
+        )
       }
     },
     button = {

@@ -119,6 +119,7 @@ fun SettingsLayout(
       AppShutdownItem()
       AppVersionItem(showVersion, versionInfo)
     }
+    SectionTextFooter(stringResource(MR.strings.developed_by_ranupanedev))
 
     SectionBottomSpacer()
   }
