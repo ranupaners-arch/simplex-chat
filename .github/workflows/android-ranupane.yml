@@ -1,0 +1,198 @@
+name: android-ranupane
+
+# Build APK Android (arm64-v8a, release) dari branch main, ditandatangani keystore milik Ranupane,
+# lalu diunggah sebagai artifact dan GitHub Release. Memakai skrip resmi upstream:
+# scripts/ci/android/build-core.sh (core Haskell via Nix + cache zw3rk), install-core.sh,
+# Gradle :android:assembleFossRelease, dan scripts/android/compress-and-sign-apk.sh (via compression.level).
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: android-ranupane-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  JAVA_VER: 17
+  CORE_PKG: android-core-arm64-v8a.tar.gz
+
+jobs:
+  plan:
+    name: cari core library yang sudah pernah di-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      core: ${{ steps.names.outputs.core }}
+      core-run: ${{ steps.core.outputs.run-id }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      # nama artifact = hash source Haskell/Nix (sama seperti android-emu.yml upstream), jadi perubahan
+      # yang cuma UI (Kotlin) memakai ulang core dari run sebelumnya (artifact disimpan 30 hari)
+      - name: Artifact names
+        id: names
+        run: |
+          echo "core=android-core-${{ hashFiles('src/**', 'cabal.project', 'simplex-chat.cabal', 'PRIVACY.md', 'flake.nix', 'flake.lock', 'scripts/nix/**', 'scripts/ci/android/build-core.sh') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Find core library
+        id: core
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci/desktop-linux/earlier-run.sh "${{ steps.names.outputs.core }}"
+
+  core:
+    name: core library Android arm64
+    needs: plan
+    if: needs.plan.outputs.core-run == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          filter: tree:0
+
+      - name: Show runner
+        run: |
+          lsb_release -ds
+          nproc
+          free -h
+          df -h /
+
+      - name: Build core library
+        run: scripts/ci/android/build-core.sh ~/core/${{ env.CORE_PKG }}
+
+      - name: Upload core library
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ needs.plan.outputs.core }}
+          path: ~/core/${{ env.CORE_PKG }}
+          compression-level: 0
+          retention-days: 30
+          if-no-files-found: error
+
+  apk:
+    name: APK release arm64 (signed)
+    needs: [plan, core]
+    if: ${{ !cancelled() && !failure() && needs.plan.result == 'success' && needs.core.result != 'cancelled' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Download core library
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.plan.outputs.core }}
+          path: ~/core
+          run-id: ${{ needs.plan.outputs.core-run || github.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Install core library
+        run: scripts/ci/android/install-core.sh ~/core/${{ env.CORE_PKG }}
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: corretto
+          java-version: ${{ env.JAVA_VER }}
+
+      - name: Decode keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then echo "::error::secret ANDROID_KEYSTORE_BASE64 belum di-set"; exit 1; fi
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/ranupane.p12"
+          chmod 600 "$RUNNER_TEMP/ranupane.p12"
+
+      # compression.level != 0 menjalankan task compressApk upstream: zip ulang + zipalign + apksigner
+      # (scripts/android/compress-and-sign-apk.sh), seperti APK resmi; hasilnya diberi nama simplex.apk
+      - name: Build app
+        working-directory: apps/multiplatform
+        env:
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ vars.ANDROID_KEY_ALIAS || 'ranupane' }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "compression.level=5" > local.properties
+          ./gradlew --no-daemon --console=plain -Psimplex.assets.dir=../../assets \
+            -Pandroid.injected.build.abi=arm64-v8a \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/ranupane.p12" \
+            -Pandroid.injected.signing.store.password="$KS_PASS" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASS" \
+            :android:assembleFossRelease
+          find android/build -name '*.apk' -exec ls -la {} \;
+
+      - name: Collect and verify APK
+        id: apk
+        run: |
+          version=$(sed -n 's/^android.version_name=//p' apps/multiplatform/gradle.properties)
+          apk=$(find apps/multiplatform/android/build -name simplex.apk | head -n 1)
+          if [ -z "$apk" ]; then apk=$(find apps/multiplatform/android/build -name 'android-foss-arm64-v8a-release*.apk' ! -name '*unsigned*' | head -n 1); fi
+          if [ -z "$apk" ]; then echo "::error::APK tidak ditemukan"; exit 1; fi
+          name="simplex-chat-ranupane-v${version}-arm64.apk"
+          mkdir -p "$RUNNER_TEMP/out"
+          cp "$apk" "$RUNNER_TEMP/out/$name"
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          "$apksigner" verify --verbose --print-certs "$RUNNER_TEMP/out/$name" | tee "$RUNNER_TEMP/out/certs.txt"
+          grep -q 'CN=Ranupane Rimba Argana' "$RUNNER_TEMP/out/certs.txt"
+          unzip -l "$RUNNER_TEMP/out/$name" | grep -E ' lib/'
+          (cd "$RUNNER_TEMP/out" && sha256sum "$name" > "$name.sha256")
+          ls -la "$RUNNER_TEMP/out"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "tag=ranu-v${version}-${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+      # cek upstream: impor simbol yang tidak ada di Android 8.0 (API 26). Core v7.1.5 resmi juga mengimpor
+      # getentropy (API 28), jadi hasilnya hanya peringatan: APK jalan di Android 9+.
+      - name: Check core imports
+        continue-on-error: true
+        run: python3 scripts/ci/android/check-imports.py "$RUNNER_TEMP/out/${{ steps.apk.outputs.name }}" arm64-v8a "$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/26"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.apk.outputs.name }}
+          path: |
+            ${{ runner.temp }}/out/${{ steps.apk.outputs.name }}
+            ${{ runner.temp }}/out/${{ steps.apk.outputs.name }}.sha256
+          compression-level: 0
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.apk.outputs.tag }}
+          NAME: ${{ steps.apk.outputs.name }}
+          VERSION: ${{ steps.apk.outputs.version }}
+        run: |
+          out="$RUNNER_TEMP/out"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$out/$NAME" "$out/$NAME.sha256" --clobber
+          else
+            cat > "$RUNNER_TEMP/notes.md" << EOF
+          APK Android SimpleX Chat v${VERSION} (arm64-v8a) hasil build branch \`main\` repo ini, ditandatangani keystore milik Ranupane (bukan key resmi SimpleX).
+
+          - Commit: ${GITHUB_SHA}
+          - Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+
+          Kalau sebelumnya terpasang APK resmi SimpleX, export database dulu dari app, uninstall, lalu install APK ini. Update berikutnya dari repo ini bisa langsung dipasang tanpa uninstall.
+          EOF
+            gh release create "$TAG" "$out/$NAME" "$out/$NAME.sha256" --target "$GITHUB_SHA" \
+              --title "SimpleX Chat Ranupane v${VERSION} (build ${{ github.run_number }})" \
+              --notes-file "$RUNNER_TEMP/notes.md" --latest
+          fi
