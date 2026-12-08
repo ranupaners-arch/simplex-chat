@@ -432,7 +432,7 @@ class SimplexService: Service() {
       val mode = appPrefs.notificationsMode.get()
       Log.d(TAG, "showBackgroundServiceNoticeIfNeeded")
       // Nothing to do if mode is OFF. Can be selected on on-boarding stage
-      if (mode == NotificationsMode.OFF) return
+      if (mode == NotificationsMode.OFF || mode == NotificationsMode.PUSH) return
 
       if (!appPrefs.backgroundServiceNoticeShown.get()) {
         // the branch for the new users who have never seen service notice

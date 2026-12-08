@@ -178,6 +178,8 @@ jobs:
         working-directory: apps/multiplatform
         env:
           SIMPLEX_ICE_SERVERS: ${{ secrets.SIMPLEX_ICE_SERVERS }}
+          # konfigurasi Firebase untuk mode notifikasi Push (google-services.json base64)
+          GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ vars.ANDROID_KEY_ALIAS || 'ranupane' }}
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}

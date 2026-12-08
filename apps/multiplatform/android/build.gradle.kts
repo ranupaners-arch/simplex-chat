@@ -34,6 +34,10 @@ android {
         manifestPlaceholders["app_name"] = "@string/app_name"
         manifestPlaceholders["provider_authorities"] = "\${applicationId}.provider"
         manifestPlaceholders["extract_native_libs"] = rootProject.extra["compression.level"] as Int != 0
+        // bubuLand: opsi Firebase untuk push FCM, diinisialisasi manual di SimplexApp
+        listOf("app_id", "api_key", "project_id", "sender_id").forEach {
+            buildConfigField("String", "FCM_${it.uppercase()}", "\"${rootProject.extra["fcm.$it"]}\"")
+        }
     }
 
     // `google` is distributed via Google Play as an app bundle and includes Play Billing.
@@ -188,6 +192,9 @@ dependencies {
     implementation("androidx.work:work-multiprocess:$workVersion")
 
     implementation("com.jakewharton:process-phoenix:3.0.0")
+
+    // bubuLand: push notifikasi lewat Firebase Cloud Messaging (mode notifikasi "Push")
+    implementation("com.google.firebase:firebase-messaging:24.1.0")
 
     //Camera Permission
     implementation("com.google.accompanist:accompanist-permissions:0.34.0")

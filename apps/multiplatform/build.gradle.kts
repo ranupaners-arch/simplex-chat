@@ -24,6 +24,27 @@ buildscript {
     // bubuLand: server ICE (STUN/TURN) bawaan untuk panggilan, satu per baris (pisahkan dengan \n di local.properties).
     // CI mengisinya dari secret SIMPLEX_ICE_SERVERS. Kosong = pengguna harus mengisi server sendiri di Pengaturan
     extra.set("ice.servers", System.getenv("SIMPLEX_ICE_SERVERS")?.takeIf { it.isNotBlank() } ?: prop["ice.servers"] as String? ?: "")
+    // bubuLand: konfigurasi Firebase (push FCM) dari google-services.json, tanpa plugin google-services.
+    // CI: secret GOOGLE_SERVICES_JSON_B64 (base64). Lokal: google_services_json=/path/ke/google-services.json di local.properties.
+    // Kosong = mode notifikasi Push tidak tersedia.
+    val googleServicesJson: String? = System.getenv("GOOGLE_SERVICES_JSON_B64")?.takeIf { it.isNotBlank() }
+        ?.let { String(java.util.Base64.getDecoder().decode(it.trim())) }
+        ?: (prop["google_services_json"] as String?)?.let { File(it).takeIf { f -> f.exists() }?.readText() }
+    val fcm = mutableMapOf("fcm.app_id" to "", "fcm.api_key" to "", "fcm.project_id" to "", "fcm.sender_id" to "")
+    if (googleServicesJson != null) {
+        val gs = groovy.json.JsonSlurper().parseText(googleServicesJson) as Map<*, *>
+        val projectInfo = gs["project_info"] as Map<*, *>
+        val client = (gs["client"] as List<*>).map { it as Map<*, *> }.firstOrNull {
+            ((it["client_info"] as Map<*, *>)["android_client_info"] as Map<*, *>)["package_name"] == "id.web.encryptchat"
+        }
+        if (client != null) {
+            fcm["fcm.app_id"] = (client["client_info"] as Map<*, *>)["mobilesdk_app_id"] as String
+            fcm["fcm.api_key"] = ((client["api_key"] as List<*>).first() as Map<*, *>)["current_key"] as String
+            fcm["fcm.project_id"] = projectInfo["project_id"] as String
+            fcm["fcm.sender_id"] = projectInfo["project_number"] as String
+        }
+    }
+    fcm.forEach { (k, v) -> extra.set(k, v) }
     // Ending part of package name.
     // Provide, for example, `application_id.suffix=.debug` in local.properties
     // to allow debug & release versions to coexist

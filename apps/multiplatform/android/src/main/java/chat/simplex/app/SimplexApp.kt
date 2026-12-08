@@ -73,6 +73,8 @@ class SimplexApp: Application(), LifecycleEventObserver {
       }
     }
     context = this
+    // bubuLand: Firebase untuk mode notifikasi PUSH (hanya kalau konfigurasinya ada di build)
+    FcmPush.init(this)
     initHaskell(packageName)
     initMultiplatform()
     reconfigureBroadcastReceivers()
@@ -247,6 +249,7 @@ class SimplexApp: Application(), LifecycleEventObserver {
         if (mode != NotificationsMode.PERIODIC) {
           MessagesFetcherWorker.cancelAll()
         }
+        if (mode == NotificationsMode.PUSH) FcmPush.enable() else FcmPush.disable()
         SimplexService.showBackgroundServiceNoticeIfNeeded(showOffAlert = false)
       }
 
@@ -255,6 +258,7 @@ class SimplexApp: Application(), LifecycleEventObserver {
         when (appPrefs.notificationsMode.get()) {
           NotificationsMode.SERVICE -> CoroutineScope(Dispatchers.Default).launch { platform.androidServiceStart() }
           NotificationsMode.PERIODIC -> SimplexApp.context.schedulePeriodicWakeUp()
+          NotificationsMode.PUSH -> FcmPush.enable()
           NotificationsMode.OFF -> {}
         }
       }
@@ -273,6 +277,8 @@ class SimplexApp: Application(), LifecycleEventObserver {
             withBGApi {
               platform.androidServiceStart()
             }
+          // bubuLand: daftarkan ulang token push (idempoten di agen) setiap chat dimulai
+          if (appPrefs.notificationsMode.get() == NotificationsMode.PUSH) FcmPush.enable()
         }
       }
 
@@ -398,6 +404,7 @@ class SimplexApp: Application(), LifecycleEventObserver {
       override val androidApiLevel: Int get() = Build.VERSION.SDK_INT
 
       override val androidIsPlayStoreBuild: Boolean get() = BuildConfig.PLAY_STORE
+      override val androidPushAvailable: Boolean get() = FcmPush.available(this@SimplexApp)
     }
   }
 
