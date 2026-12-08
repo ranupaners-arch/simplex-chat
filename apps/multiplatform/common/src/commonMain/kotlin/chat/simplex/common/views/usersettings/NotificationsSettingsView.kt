@@ -1,6 +1,7 @@
 package chat.simplex.common.views.usersettings
 
 import SectionBottomSpacer
+import SectionDividerSpaced
 import SectionTextFooter
 import SectionView
 import SectionViewSelectable
@@ -10,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import chat.simplex.common.ui.theme.*
 import androidx.compose.ui.text.AnnotatedString
+import dev.icerock.moko.resources.compose.painterResource
 import dev.icerock.moko.resources.compose.stringResource
 import androidx.compose.ui.text.capitalize
 import androidx.compose.ui.text.intl.Locale
@@ -57,6 +59,14 @@ fun NotificationsSettingsLayout(
     }
     if (platform.androidIsXiaomiDevice() && (notificationsMode.value == NotificationsMode.PERIODIC || notificationsMode.value == NotificationsMode.SERVICE)) {
       SectionTextFooter(annotatedStringResource(MR.strings.xiaomi_ignore_battery_optimization))
+    }
+    // bubuLand: mode Push lebih cepat kalau app tidak dibatasi baterai
+    if (notificationsMode.value == NotificationsMode.PUSH) {
+      SectionDividerSpaced()
+      SectionView(null) {
+        SettingsActionItem(painterResource(MR.images.ic_bolt), stringResource(MR.strings.push_battery_allow_settings), click = { platform.androidAskBatteryForPush() })
+      }
+      SectionTextFooter(stringResource(MR.strings.push_battery_footer))
     }
     SectionBottomSpacer()
   }

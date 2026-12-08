@@ -249,7 +249,12 @@ class SimplexApp: Application(), LifecycleEventObserver {
         if (mode != NotificationsMode.PERIODIC) {
           MessagesFetcherWorker.cancelAll()
         }
-        if (mode == NotificationsMode.PUSH) FcmPush.enable() else FcmPush.disable()
+        if (mode == NotificationsMode.PUSH) {
+          FcmPush.enable()
+          FcmPush.askBatteryIfNeeded()
+        } else {
+          FcmPush.disable()
+        }
         SimplexService.showBackgroundServiceNoticeIfNeeded(showOffAlert = false)
       }
 
@@ -278,7 +283,10 @@ class SimplexApp: Application(), LifecycleEventObserver {
               platform.androidServiceStart()
             }
           // bubuLand: daftarkan ulang token push (idempoten di agen) setiap chat dimulai
-          if (appPrefs.notificationsMode.get() == NotificationsMode.PUSH) FcmPush.enable()
+          if (appPrefs.notificationsMode.get() == NotificationsMode.PUSH) {
+            FcmPush.enable()
+            FcmPush.askBatteryIfNeeded()
+          }
         }
       }
 
@@ -405,6 +413,7 @@ class SimplexApp: Application(), LifecycleEventObserver {
 
       override val androidIsPlayStoreBuild: Boolean get() = BuildConfig.PLAY_STORE
       override val androidPushAvailable: Boolean get() = FcmPush.available(this@SimplexApp)
+      override fun androidAskBatteryForPush() = FcmPush.askBatteryIfNeeded(force = true)
     }
   }
 

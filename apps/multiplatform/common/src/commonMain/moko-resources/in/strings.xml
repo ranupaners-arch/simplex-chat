@@ -3075,4 +3075,9 @@
     <string name="notifications_mode_push">Push (Firebase)</string>
     <string name="notifications_mode_push_desc">Notifikasi langsung masuk lewat Firebase tanpa layanan latar belakang, sehingga hemat baterai. Google hanya tahu kapan notifikasi dikirim, bukan pengirim atau isi pesannya.</string>
     <string name="onboarding_notifications_mode_push_desc_short">Instan lewat Firebase, tanpa layanan latar belakang</string>
+    <string name="push_battery_title">Notifikasi lebih cepat</string>
+    <string name="push_battery_desc">Android bisa menghentikan bubuLand di latar belakang, sehingga pesan masuk beberapa detik lebih lambat. Izinkan bubuLand berjalan tanpa pembatasan baterai.\n\nDi Samsung, keluarkan juga bubuLand dari "Aplikasi tidur" di pengaturan Baterai.</string>
+    <string name="push_battery_allow">Izinkan</string>
+    <string name="push_battery_allow_settings">Izinkan bubuLand di latar belakang</string>
+    <string name="push_battery_footer">Tanpa pembatasan baterai, notifikasi Push masuk lebih cepat.</string>
 </resources>

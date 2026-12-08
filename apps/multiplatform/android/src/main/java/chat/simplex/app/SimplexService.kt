@@ -680,7 +680,7 @@ class SimplexService: Service() {
 
     fun isBackgroundAllowed(): Boolean = isIgnoringBatteryOptimizations() && !isBackgroundRestricted()
 
-    private fun isIgnoringBatteryOptimizations(): Boolean {
+    fun isIgnoringBatteryOptimizations(): Boolean {
       val powerManager = androidAppContext.getSystemService(Application.POWER_SERVICE) as PowerManager
       return powerManager.isIgnoringBatteryOptimizations(androidAppContext.packageName)
     }
@@ -694,7 +694,7 @@ class SimplexService: Service() {
       }
     }
 
-    private fun askAboutIgnoringBatteryOptimization() {
+    fun askAboutIgnoringBatteryOptimization() {
       Intent().apply {
         @SuppressLint("BatteryLife")
         action = Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
@@ -705,7 +705,7 @@ class SimplexService: Service() {
       }
     }
 
-    private fun askToUnrestrictBackground() {
+    fun askToUnrestrictBackground() {
       Intent().apply {
         action = Settings.ACTION_APPLICATION_DETAILS_SETTINGS
         data = Uri.parse("package:${androidAppContext.packageName}")
