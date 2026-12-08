@@ -816,12 +816,31 @@ object ChatController {
     }
   }
 
+  // bubuLand: core membuat kartu kontak "Ask SimpleX Team" untuk setiap profil baru. Kartu itu tidak dipakai
+  // (belum tersambung), jadi dihapus diam-diam tanpa memberi tahu siapa pun.
+  private suspend fun removeSimplexTeamCards(rh: Long?, chats: List<Chat>): List<Chat> {
+    val cards = chats.filter { chat ->
+      val ci = chat.chatInfo
+      ci is ChatInfo.Direct && ci.contact.activeConn == null &&
+          ci.contact.profile.contactLink?.contains(SIMPLEX_TEAM_SERVER_KEY) == true
+    }
+    if (cards.isEmpty()) return chats
+    for (c in cards) {
+      val r = sendCmd(rh, CC.ApiDeleteChat(ChatType.Direct, c.chatInfo.apiId, ChatDeleteMode.Full(notify = false)))
+      if (r.result !is CR.ContactDeleted) Log.e(TAG, "removeSimplexTeamCards: ${r.responseType} ${r.details}")
+    }
+    return chats.filter { it !in cards }
+  }
+
+  // sidik server di alamat kontak tim SimpleX (adminContactReq di core)
+  private const val SIMPLEX_TEAM_SERVER_KEY = "PQUV2eL0t7OStZOoAsPEV2QYWt4-xilbakvGUGOItUo"
+
   suspend fun getUserChatData(rhId: Long?, keepingChatId: String? = null) {
     val hasUser = chatModel.currentUser.value != null
     chatModel.userAddress.value = if (hasUser) apiGetUserAddress(rhId) else null
     chatModel.chatItemTTL.value = if (hasUser) getChatItemTTL(rhId) else ChatItemTTL.None
     withContext(Dispatchers.Main) {
-      val chats = apiGetChats(rhId)
+      val chats = removeSimplexTeamCards(rhId, apiGetChats(rhId))
       chatModel.chatsContext.updateChats(chats, keepingChatId = keepingChatId)
     }
     chatModel.userTags.value = if (hasUser) apiGetChatTags(rhId) ?: emptyList() else emptyList()
