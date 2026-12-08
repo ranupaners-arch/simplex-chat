@@ -21,6 +21,9 @@ buildscript {
     extra.set("enable_debuggable", prop["debuggable"] != "false")
     // bubuLand: mode uji UI dengan data palsu, hanya untuk build debug. Isi `ui_preview=true` di local.properties
     extra.set("ui_preview", prop["ui_preview"] == "true")
+    // bubuLand: server ICE (STUN/TURN) bawaan untuk panggilan, satu per baris (pisahkan dengan \n di local.properties).
+    // CI mengisinya dari secret SIMPLEX_ICE_SERVERS. Kosong = pengguna harus mengisi server sendiri di Pengaturan
+    extra.set("ice.servers", System.getenv("SIMPLEX_ICE_SERVERS")?.takeIf { it.isNotBlank() } ?: prop["ice.servers"] as String? ?: "")
     // Ending part of package name.
     // Provide, for example, `application_id.suffix=.debug` in local.properties
     // to allow debug & release versions to coexist
