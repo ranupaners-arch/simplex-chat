@@ -117,7 +117,10 @@ class AppPreferences {
   val backgroundServiceNoticeShown = mkBoolPreference(SHARED_PREFS_SERVICE_NOTICE_SHOWN, false)
   val backgroundServiceBatteryNoticeShown = mkBoolPreference(SHARED_PREFS_SERVICE_BATTERY_NOTICE_SHOWN, false)
   val autoRestartWorkerVersion = mkIntPreference(SHARED_PREFS_AUTO_RESTART_WORKER_VERSION, 0)
-  val webrtcPolicyRelay = mkBoolPreference(SHARED_PREFS_WEBRTC_POLICY_RELAY, true)
+  // bubuLand: panggilan boleh langsung HP-ke-HP (lebih cepat); TURN tetap dipakai kalau jaringan tidak mendukung
+  val webrtcPolicyRelay = mkBoolPreference(SHARED_PREFS_WEBRTC_POLICY_RELAY, false)
+  // bubuLand: penanda bawaan cepat sudah diterapkan ke instalasi lama (sekali saja)
+  val bubuFastDefaultsApplied = mkBoolPreference(SHARED_PREFS_BUBU_FAST_DEFAULTS, false)
   val callOnLockScreen: SharedPreference<CallOnLockScreen> = mkSafeEnumPreference(SHARED_PREFS_WEBRTC_CALLS_ON_LOCK_SCREEN, CallOnLockScreen.default)
   val performLA = mkBoolPreference(SHARED_PREFS_PERFORM_LA, false)
   val laMode = mkEnumPreference(SHARED_PREFS_LA_MODE, LAMode.default) { LAMode.values().firstOrNull { it.name == this } }
@@ -411,6 +414,7 @@ class AppPreferences {
     private const val SHARED_PREFS_SERVICE_NOTICE_SHOWN = "BackgroundServiceNoticeShown"
     private const val SHARED_PREFS_SERVICE_BATTERY_NOTICE_SHOWN = "BackgroundServiceBatteryNoticeShown"
     private const val SHARED_PREFS_WEBRTC_POLICY_RELAY = "WebrtcPolicyRelay"
+    private const val SHARED_PREFS_BUBU_FAST_DEFAULTS = "BubuFastDefaultsApplied"
     private const val SHARED_PREFS_WEBRTC_CALLS_ON_LOCK_SCREEN = "CallsOnLockScreen"
     private const val SHARED_PREFS_PERFORM_LA = "PerformLA"
     private const val SHARED_PREFS_LA_MODE = "LocalAuthenticationMode"
@@ -713,6 +717,7 @@ object ChatController {
   suspend fun startChat(user: User) {
     Log.d(TAG, "user: $user")
     try {
+      val switchToPush = applyBubuFastDefaults()
       apiSetNetworkConfig(getNetCfg())
       val chatRunning = apiCheckChatRunning()
       val users = listUsers(null)
@@ -739,6 +744,7 @@ object ChatController {
       }
       apiStartChat()
       appPrefs.chatStopped.set(false)
+      if (switchToPush) changeNotificationsMode(NotificationsMode.PUSH, chatModel)
       withLongRunningApi { BadgeStore.presentUnfinished() }
       if (appPrefs.shouldDeleteDatabaseBackups.get()) {
         deleteDatabaseBackups()
@@ -748,6 +754,16 @@ object ChatController {
       Log.e(TAG, "failed starting chat $e")
       throw e
     }
+  }
+
+  // bubuLand: sekali saja untuk instalasi lama: matikan proxy pesan dan relay paksa panggilan,
+  // lalu pindah dari layanan latar belakang ke Push kalau tersedia. Mengembalikan true kalau perlu pindah ke Push.
+  private fun applyBubuFastDefaults(): Boolean {
+    if (appPrefs.bubuFastDefaultsApplied.get()) return false
+    appPrefs.networkSMPProxyMode.set(SMPProxyMode.Never)
+    appPrefs.webrtcPolicyRelay.set(false)
+    appPrefs.bubuFastDefaultsApplied.set(true)
+    return platform.androidPushAvailable && appPrefs.notificationsMode.get() == NotificationsMode.SERVICE
   }
 
   suspend fun startChatWithoutUser() {
@@ -5534,7 +5550,8 @@ enum class SMPProxyMode {
   @SerialName("never") Never;
 
   companion object {
-    val default = Always
+    // bubuLand: tanpa server perantara (proxy) supaya pesan lebih cepat; semua server milik sendiri
+    val default = Never
   }
 }
 
@@ -8791,7 +8808,8 @@ enum class NotificationsMode() {
   OFF, PERIODIC, SERVICE, PUSH;
 
   companion object {
-    val default: NotificationsMode = SERVICE
+    // bubuLand: Push (Firebase) kalau tersedia, layanan latar belakang hanya cadangan
+    val default: NotificationsMode get() = if (platform.androidPushAvailable) PUSH else SERVICE
   }
 }
 
@@ -8944,7 +8962,7 @@ data class AppSettings(
         privacyMediaBlurRadius = 0,
         notificationMode = AppSettingsNotificationMode.INSTANT,
         notificationPreviewMode = AppSettingsNotificationPreviewMode.MESSAGE,
-        webrtcPolicyRelay = true,
+        webrtcPolicyRelay = false,
         webrtcICEServers = emptyList(),
         confirmRemoteSessions = false,
         connectRemoteViaMulticast = true,
