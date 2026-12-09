@@ -30,12 +30,6 @@ fun SetNotificationsMode(currentMode: MutableState<NotificationsMode>, onDone: (
         Box(Modifier.align(Alignment.CenterHorizontally)) {
           AppBarTitle(stringResource(MR.strings.onboarding_notifications_mode_title), bottomPadding = DEFAULT_PADDING)
         }
-        Column(Modifier.padding(horizontal = DEFAULT_ONBOARDING_HORIZONTAL_PADDING).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-          OnboardingInformationButton(
-            stringResource(MR.strings.onboarding_notifications_mode_subtitle),
-            onClick = { ModalManager.fullscreen.showModalCloseable { NotificationBatteryUsageInfo() } }
-          )
-        }
         Spacer(Modifier.weight(1f))
         Column(Modifier.padding(horizontal = DEFAULT_ONBOARDING_HORIZONTAL_PADDING)) {
           // bubuLand: notifikasi lewat Firebase, tanpa layanan latar belakang
