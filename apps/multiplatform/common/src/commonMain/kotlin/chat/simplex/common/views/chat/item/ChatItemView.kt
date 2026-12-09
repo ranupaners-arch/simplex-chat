@@ -1,5 +1,6 @@
 package chat.simplex.common.views.chat.item
 
+import chat.simplex.common.BUBU_SHOW_ENCRYPTION_EVENTS
 import SectionItemView
 import androidx.compose.desktop.ui.tooling.preview.Preview
 import androidx.compose.foundation.*
@@ -756,11 +757,11 @@ fun ChatItemView(
                   }
                   MsgContentItemDropdownMenu()
                 }
-                is CIContent.RcvConnEventContent -> {
+                is CIContent.RcvConnEventContent -> if (BUBU_SHOW_ENCRYPTION_EVENTS) {
                   EventItemView()
                   MsgContentItemDropdownMenu()
                 }
-                is CIContent.SndConnEventContent -> {
+                is CIContent.SndConnEventContent -> if (BUBU_SHOW_ENCRYPTION_EVENTS) {
                   EventItemView()
                   MsgContentItemDropdownMenu()
                 }
@@ -800,10 +801,10 @@ fun ChatItemView(
                 is CIContent.SndModerated -> DeletedItem()
                 is CIContent.RcvModerated -> DeletedItem()
                 is CIContent.RcvBlocked -> DeletedItem()
-                is CIContent.SndDirectE2EEInfo -> DirectE2EEInfoText(c.e2eeInfo)
-                is CIContent.RcvDirectE2EEInfo -> DirectE2EEInfoText(c.e2eeInfo)
-                is CIContent.SndGroupE2EEInfo -> GroupE2EEInfoText(c.e2eeInfo)
-                is CIContent.RcvGroupE2EEInfo -> GroupE2EEInfoText(c.e2eeInfo)
+                is CIContent.SndDirectE2EEInfo -> if (BUBU_SHOW_ENCRYPTION_EVENTS) DirectE2EEInfoText(c.e2eeInfo)
+                is CIContent.RcvDirectE2EEInfo -> if (BUBU_SHOW_ENCRYPTION_EVENTS) DirectE2EEInfoText(c.e2eeInfo)
+                is CIContent.SndGroupE2EEInfo -> if (BUBU_SHOW_ENCRYPTION_EVENTS) GroupE2EEInfoText(c.e2eeInfo)
+                is CIContent.RcvGroupE2EEInfo -> if (BUBU_SHOW_ENCRYPTION_EVENTS) GroupE2EEInfoText(c.e2eeInfo)
                 is CIContent.ChatBanner -> Spacer(modifier = Modifier.size(0.dp))
                 is CIContent.InvalidJSON -> {
                   CIInvalidJSONView(c.json)

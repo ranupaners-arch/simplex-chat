@@ -1,5 +1,6 @@
 package chat.simplex.common.views.usersettings.networkAndServers
 
+import chat.simplex.common.BUBU_SHOW_ADVANCED_NETWORK
 import SectionBottomSpacer
 import SectionCustomFooter
 import SectionDividerSpaced
@@ -242,13 +243,13 @@ fun ModalData.NetworkAndServersView(closeNetworkAndServers: () -> Unit) {
         }
       }
 
-      if (currentRemoteHost == null) {
+      if (BUBU_SHOW_ADVANCED_NETWORK && currentRemoteHost == null) {
         UseSocksProxySwitch(networkUseSocksProxy, toggleSocksProxy)
         SettingsActionItem(painterResource(MR.images.ic_settings), stringResource(MR.strings.network_socks_proxy_settings), { showCustomModal { SocksProxySettings(networkUseSocksProxy.value, appPrefs.networkProxy, onionHosts, sessionMode = appPrefs.networkSessionMode.get(), false, it) } })
         SettingsActionItem(painterResource(MR.images.ic_cable), stringResource(MR.strings.network_settings), { ModalManager.start.showCustomModal { AdvancedNetworkSettingsView(showModal, it) } })
       }
     }
-    if (currentRemoteHost == null && networkUseSocksProxy.value) {
+    if (BUBU_SHOW_ADVANCED_NETWORK && currentRemoteHost == null && networkUseSocksProxy.value) {
       SectionTextFooter(annotatedStringResource(MR.strings.socks_proxy_setting_limitations))
     }
 

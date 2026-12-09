@@ -1,5 +1,6 @@
 package chat.simplex.common.views.chat
 
+import chat.simplex.common.BUBU_SHOW_INCOGNITO
 import TextIconSpaced
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -163,6 +164,7 @@ fun ComposeContextProfilePickerView(
 
   @Composable
   fun IncognitoOption() {
+    if (!BUBU_SHOW_INCOGNITO) return
     Row(
       Modifier
         .fillMaxWidth()
