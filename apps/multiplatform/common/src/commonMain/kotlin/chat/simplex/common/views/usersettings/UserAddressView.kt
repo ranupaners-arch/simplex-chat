@@ -316,10 +316,6 @@ private fun UserAddressLayout(
             CreateOneTimeLinkButton()
           }
 
-          SectionDividerSpaced()
-          SectionView {
-            LearnMoreButton(learnMore)
-          }
         }
       } else {
         val showShortLink = remember { mutableStateOf(true) }
@@ -410,10 +406,6 @@ private fun UserAddressLayout(
           SectionDividerSpaced()
           SectionView(generalGetString(MR.strings.or_to_share_privately)) {
             CreateOneTimeLinkButton()
-          }
-          SectionDividerSpaced()
-          SectionView {
-            LearnMoreButton(learnMore)
           }
 
           SectionDividerSpaced()

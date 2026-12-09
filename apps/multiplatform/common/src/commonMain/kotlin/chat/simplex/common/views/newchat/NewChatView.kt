@@ -609,19 +609,7 @@ fun IncognitoOptionImage() {
 
 @Composable
 fun AddContactLearnMoreButton() {
-  IconButton(
-    {
-      ModalManager.start.showModalCloseable { close ->
-        AddContactLearnMore(close)
-      }
-    }
-  ) {
-    Icon(
-      painterResource(MR.images.ic_info),
-      stringResource(MR.strings.learn_more),
-      tint = MaterialTheme.colors.primary
-    )
-  }
+  // bubuLand: tombol penjelasan "Pelajari lebih lanjut" disembunyikan
 }
 
 @Composable

@@ -29,8 +29,6 @@ fun IncognitoLayout() {
       verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
       Text(generalGetString(MR.strings.incognito_info_protects))
-      Text(generalGetString(MR.strings.incognito_info_allows))
-      Text(generalGetString(MR.strings.incognito_info_share))
       SectionBottomSpacer()
     }
   }
