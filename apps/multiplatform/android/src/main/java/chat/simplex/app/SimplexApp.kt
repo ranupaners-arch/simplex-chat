@@ -103,6 +103,8 @@ class SimplexApp: Application(), LifecycleEventObserver {
       when (event) {
         Lifecycle.Event.ON_START -> {
           isAppOnForeground = true
+          // bubuLand: aktifkan core yang dijeda di latar belakang, sebelum daftar chat dimuat
+          CoreSleep.wake()
           if (chatModel.chatRunning.value == true) {
             withContext(Dispatchers.Main) {
               kotlin.runCatching {
@@ -143,6 +145,10 @@ class SimplexApp: Application(), LifecycleEventObserver {
           ) {
             SimplexService.start()
           }
+        }
+        Lifecycle.Event.ON_STOP -> {
+          isAppOnForeground = false
+          CoreSleep.scheduleSuspend()
         }
         else -> isAppOnForeground = false
       }

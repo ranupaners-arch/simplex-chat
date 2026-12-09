@@ -131,7 +131,8 @@ class AppPreferences {
   val privacyAcceptImages = mkBoolPreference(SHARED_PREFS_PRIVACY_ACCEPT_IMAGES, true)
   val privacyLinkPreviews = mkBoolPreference(SHARED_PREFS_PRIVACY_LINK_PREVIEWS, true)
   val privacyVerifySimplexNames = mkBoolPreference(SHARED_PREFS_PRIVACY_VERIFY_SIMPLEX_NAMES, false)
-  val privacyLinkPreviewsShowAlert = mkBoolPreference(SHARED_PREFS_PRIVACY_LINK_PREVIEWS_SHOW_ALERT, true)
+  // bubuLand: tanpa peringatan, pratinjau tautan langsung aktif
+  val privacyLinkPreviewsShowAlert = mkBoolPreference(SHARED_PREFS_PRIVACY_LINK_PREVIEWS_SHOW_ALERT, false)
   val privacySanitizeLinks = mkBoolPreference(SHARED_PREFS_PRIVACY_SANITIZE_LINKS, false)
   // TODO remove
   val privacyChatListOpenLinks = mkEnumPreference(SHARED_PREFS_PRIVACY_CHAT_LIST_OPEN_LINKS, PrivacyChatListOpenLinksMode.ASK) { PrivacyChatListOpenLinksMode.values().firstOrNull { it.name == this } }
@@ -141,7 +142,9 @@ class AppPreferences {
   val privacyShowEncryption = mkBoolPreference(SHARED_PREFS_PRIVACY_SHOW_FILE_ENCRYPTION, true)
   val privacySaveLastDraft = mkBoolPreference(SHARED_PREFS_PRIVACY_SAVE_LAST_DRAFT, true)
   val privacyDeliveryReceiptsSet = mkBoolPreference(SHARED_PREFS_PRIVACY_DELIVERY_RECEIPTS_SET, false)
-  val privacyEncryptLocalFiles = mkBoolPreference(SHARED_PREFS_PRIVACY_ENCRYPT_LOCAL_FILES, true)
+  // bubuLand: file lokal tidak dienkripsi ulang (lebih ringan); database chat tetap terenkripsi
+  val privacyEncryptLocalFiles = mkBoolPreference(SHARED_PREFS_PRIVACY_ENCRYPT_LOCAL_FILES, false)
+  val bubuLightDefaultsApplied = mkBoolPreference(SHARED_PREFS_BUBU_LIGHT_DEFAULTS, false)
   val privacyAskToApproveRelays = mkBoolPreference(SHARED_PREFS_PRIVACY_ASK_TO_APPROVE_RELAYS, true)
   val privacyMediaBlurRadius = mkIntPreference(SHARED_PREFS_PRIVACY_MEDIA_BLUR_RADIUS, 0)
   // Blur broken on Android 12, see https://github.com/chrisbanes/haze/issues/77. And not available before 12
@@ -302,7 +305,7 @@ class AppPreferences {
     hintPref(showReportsInSupportChatAlert, true),
     hintPref(showDeleteConversationNotice, true),
     hintPref(showDeleteContactNotice, true),
-    hintPref(privacyLinkPreviewsShowAlert, true),
+    hintPref(privacyLinkPreviewsShowAlert, false),
     hintPref(closeBehavior, CloseBehavior.default),
   )
 
@@ -415,6 +418,7 @@ class AppPreferences {
     private const val SHARED_PREFS_SERVICE_BATTERY_NOTICE_SHOWN = "BackgroundServiceBatteryNoticeShown"
     private const val SHARED_PREFS_WEBRTC_POLICY_RELAY = "WebrtcPolicyRelay"
     private const val SHARED_PREFS_BUBU_FAST_DEFAULTS = "BubuFastDefaultsApplied"
+    private const val SHARED_PREFS_BUBU_LIGHT_DEFAULTS = "BubuLightDefaultsApplied"
     private const val SHARED_PREFS_WEBRTC_CALLS_ON_LOCK_SCREEN = "CallsOnLockScreen"
     private const val SHARED_PREFS_PERFORM_LA = "PerformLA"
     private const val SHARED_PREFS_LA_MODE = "LocalAuthenticationMode"
@@ -718,6 +722,13 @@ object ChatController {
     Log.d(TAG, "user: $user")
     try {
       val switchToPush = applyBubuFastDefaults()
+      if (!appPrefs.bubuLightDefaultsApplied.get()) {
+        appPrefs.privacyEncryptLocalFiles.set(false)
+        apiSetEncryptLocalFiles(false)
+        appPrefs.privacyLinkPreviewsShowAlert.set(false)
+        appPrefs.privacyLinkPreviews.set(true)
+        appPrefs.bubuLightDefaultsApplied.set(true)
+      }
       apiSetNetworkConfig(getNetCfg())
       val chatRunning = apiCheckChatRunning()
       val users = listUsers(null)
@@ -2830,6 +2841,21 @@ object ChatController {
     return ok
   }
 
+  // bubuLand: core dijeda (pemrosesan, pengiriman, database) dan diaktifkan lagi, seperti di iOS
+  suspend fun apiSuspendChat(timeoutMicroseconds: Int): Boolean {
+    val r = sendCmd(null, CC.ApiSuspendChat(timeoutMicroseconds))
+    if (r.result is CR.CmdOk) return true
+    Log.e(TAG, "apiSuspendChat bad response: ${r.responseType} ${r.details}")
+    return false
+  }
+
+  suspend fun apiActivateChat(restoreChat: Boolean = true): Boolean {
+    val r = sendCmd(null, CC.ApiActivateChat(restoreChat))
+    if (r.result is CR.CmdOk) return true
+    Log.e(TAG, "apiActivateChat bad response: ${r.responseType} ${r.details}")
+    return false
+  }
+
   // bubuLand: push FCM. Status token tidak diparse, cukup tanda berhasil/gagal.
   suspend fun apiRegisterFcmToken(token: String): Boolean {
     val r = sendCmd(null, CC.ApiRegisterFcmToken(token))
@@ -4252,6 +4278,9 @@ sealed class CC {
   class ApiGetBadgeState(val userId: Long): CC()
   class ApiGetBadgeLedger(val userId: Long, val badgePurchaseId: Long): CC()
   class ApiAckBadgeAlert(val userId: Long, val badgePurchaseId: Long, val alertKind: BadgeAlertKind, val snooze: Boolean, val episode: String): CC()
+  // bubuLand: jeda/aktifkan core di latar belakang (mode Push)
+  class ApiSuspendChat(val timeoutMicroseconds: Int): CC()
+  class ApiActivateChat(val restoreChat: Boolean): CC()
   // bubuLand: token push FCM
   class ApiRegisterFcmToken(val token: String): CC()
   class ApiVerifyFcmToken(val token: String, val nonce: String, val code: String): CC()
@@ -4484,6 +4513,8 @@ sealed class CC {
     is ApiGetBadgeState -> "/_badge state $userId"
     is ApiGetBadgeLedger -> "/_badge ledger $userId $badgePurchaseId"
     is ApiAckBadgeAlert -> "/_badge ack $userId $badgePurchaseId ${badgeAlertKindParam(alertKind)} ${onOff(snooze)} $episode"
+    is ApiSuspendChat -> "/_app suspend $timeoutMicroseconds"
+    is ApiActivateChat -> "/_app activate restore=${onOff(restoreChat)}"
     is ApiRegisterFcmToken -> "/_ntf register fcm $token INSTANT"
     is ApiVerifyFcmToken -> "/_ntf verify fcm $token $nonce $code"
     is ApiDeleteFcmToken -> "/_ntf delete fcm $token"
@@ -4674,6 +4705,8 @@ sealed class CC {
     is ApiGetBadgeState -> "apiGetBadgeState"
     is ApiGetBadgeLedger -> "apiGetBadgeLedger"
     is ApiAckBadgeAlert -> "apiAckBadgeAlert"
+    is ApiSuspendChat -> "apiSuspendChat"
+    is ApiActivateChat -> "apiActivateChat"
     is ApiRegisterFcmToken -> "apiRegisterFcmToken"
     is ApiVerifyFcmToken -> "apiVerifyFcmToken"
     is ApiDeleteFcmToken -> "apiDeleteFcmToken"
@@ -8950,7 +8983,7 @@ data class AppSettings(
       get() = AppSettings(
         networkConfig = NetCfg.defaults,
         networkProxy = null,
-        privacyEncryptLocalFiles = true,
+        privacyEncryptLocalFiles = false,
         privacyAskToApproveRelays = true,
         privacyAcceptImages = true,
         privacyLinkPreviews = true,

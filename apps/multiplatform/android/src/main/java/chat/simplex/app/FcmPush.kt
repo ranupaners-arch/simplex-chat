@@ -11,6 +11,7 @@ import chat.simplex.common.model.ChatController
 import chat.simplex.common.model.NotificationsMode
 import chat.simplex.common.platform.Log
 import chat.simplex.common.platform.TAG
+import chat.simplex.common.platform.isAppOnForeground
 import chat.simplex.common.views.helpers.AlertManager
 import chat.simplex.common.views.helpers.DBMigrationResult
 import chat.simplex.common.views.helpers.generalGetString
@@ -23,8 +24,9 @@ import com.google.firebase.FirebaseOptions
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * bubuLand: notifikasi lewat Firebase Cloud Messaging (mode notifikasi PUSH).
@@ -85,6 +87,7 @@ object FcmPush {
     savedToken = token
     withLongRunningApi {
       try {
+        CoreSleep.wake()
         if (!ChatController.apiRegisterFcmToken(token)) Log.e(TAG, "FcmPush: token registration failed")
       } catch (e: Exception) {
         Log.e(TAG, "FcmPush.register: ${e.message}")
@@ -96,6 +99,7 @@ object FcmPush {
     val token = savedToken ?: return
     withLongRunningApi {
       try {
+        CoreSleep.wake()
         if (!ChatController.apiVerifyFcmToken(token, nonce, code)) Log.e(TAG, "FcmPush: token verification failed")
       } catch (e: Exception) {
         Log.e(TAG, "FcmPush.verify: ${e.message}")
@@ -142,6 +146,52 @@ object FcmPush {
   }
 }
 
+/**
+ * bubuLand: di mode Push, core dijeda ~30 detik setelah app ke latar belakang (seperti iOS), dan diaktifkan lagi
+ * saat app dibuka atau push datang. Pesan tetap masuk lewat push; push "cek pesan" berkala dari server jadi cadangan.
+ * Tidak dijeda selama ada panggilan aktif.
+ */
+object CoreSleep {
+  private const val SUSPEND_AFTER_MS = 30_000L
+  // waktu maksimal core menyelesaikan pengiriman pesan yang tertunda sebelum database dijeda
+  private const val SUSPEND_TIMEOUT_US = 10_000_000
+  @Volatile var suspended = false
+    private set
+  private var job: Job? = null
+  private val lock = Mutex()
+
+  private fun enabled() =
+    ChatController.appPrefs.notificationsMode.get() == NotificationsMode.PUSH && FcmPush.available(SimplexApp.context)
+
+  fun scheduleSuspend() {
+    if (!enabled()) return
+    job?.cancel()
+    job = CoroutineScope(Dispatchers.Default).launch {
+      delay(SUSPEND_AFTER_MS)
+      lock.withLock {
+        val m = ChatController.chatModel
+        if (suspended || isAppOnForeground || m.chatRunning.value != true || m.activeCall.value != null || m.activeCallInvitation.value != null) return@withLock
+        if (ChatController.apiSuspendChat(SUSPEND_TIMEOUT_US)) {
+          suspended = true
+          Log.d(TAG, "CoreSleep: core suspended")
+        }
+      }
+    }
+  }
+
+  /** Dipanggil saat app dibuka atau push datang, sebelum pesan diambil. */
+  suspend fun wake() {
+    job?.cancel()
+    lock.withLock {
+      if (!suspended) return
+      if (ChatController.apiActivateChat(restoreChat = true)) {
+        suspended = false
+        Log.d(TAG, "CoreSleep: core activated")
+      }
+    }
+  }
+}
+
 class FcmService : FirebaseMessagingService() {
   override fun onNewToken(token: String) {
     if (ChatController.appPrefs.notificationsMode.get() == NotificationsMode.PUSH) FcmPush.register(token)
@@ -177,7 +227,9 @@ object PushFetchWorker {
 class PushFetchWork(context: Context, params: WorkerParameters): CoroutineWorker(context, params) {
   companion object {
     private const val MAX_DURATION: Long = 30_000
-    private const val WAIT_AFTER_LAST_MESSAGE: Long = 5_000
+    // bubuLand: berhenti secepatnya supaya HP bisa tidur lagi
+    private const val WAIT_FIRST_MESSAGE: Long = 10_000
+    private const val WAIT_AFTER_LAST_MESSAGE: Long = 2_000
     private const val CHANNEL_ID = "bubuland_push_fetch"
     private const val NOTIFICATION_ID = 6788
   }
@@ -186,12 +238,18 @@ class PushFetchWork(context: Context, params: WorkerParameters): CoroutineWorker
     withTimeoutOrNull(MAX_DURATION) {
       SimplexService.waitDbMigrationEnds(ChatController)
       if (ChatController.chatModel.chatDbStatus.value != DBMigrationResult.OK) return@withTimeoutOrNull
-      // beri waktu agen menyambung dan menerima pesan, lalu berhenti setelah tidak ada pesan baru
-      delay(WAIT_AFTER_LAST_MESSAGE)
-      while (!isStopped && ChatController.lastMsgReceivedTimestamp + WAIT_AFTER_LAST_MESSAGE > System.currentTimeMillis()) {
-        delay(1_000)
+      CoreSleep.wake()
+      // tunggu pesan pertama (maks. WAIT_FIRST_MESSAGE), lalu berhenti setelah tidak ada pesan baru selama WAIT_AFTER_LAST_MESSAGE
+      val startedAt = System.currentTimeMillis()
+      while (!isStopped) {
+        val now = System.currentTimeMillis()
+        val last = ChatController.lastMsgReceivedTimestamp
+        if (last > startedAt && now - last > WAIT_AFTER_LAST_MESSAGE) break
+        if (last <= startedAt && now - startedAt > WAIT_FIRST_MESSAGE) break
+        delay(300)
       }
     }
+    if (!isAppOnForeground) CoreSleep.scheduleSuspend()
     // tidak ada pesan yang ditampilkan (mis. sudah dibaca di app): hapus notifikasi sementara
     NtfManager.cancelPushPlaceholder()
     return Result.success()
