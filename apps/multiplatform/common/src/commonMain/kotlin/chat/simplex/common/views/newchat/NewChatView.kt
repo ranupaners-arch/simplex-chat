@@ -1,5 +1,6 @@
 package chat.simplex.common.views.newchat
 
+import chat.simplex.common.BUBU_SHOW_INCOGNITO
 import SectionBottomSpacer
 import SectionItemView
 import SectionTextFooter
@@ -373,6 +374,7 @@ fun ActiveProfilePicker(
 
   @Composable
   fun IncognitoUserOption() {
+    if (!BUBU_SHOW_INCOGNITO) return
     ProfilePickerOption(
       disabled = switchingProfile.value,
       title = stringResource(MR.strings.incognito),
@@ -609,19 +611,7 @@ fun IncognitoOptionImage() {
 
 @Composable
 fun AddContactLearnMoreButton() {
-  IconButton(
-    {
-      ModalManager.start.showModalCloseable { close ->
-        AddContactLearnMore(close)
-      }
-    }
-  ) {
-    Icon(
-      painterResource(MR.images.ic_info),
-      stringResource(MR.strings.learn_more),
-      tint = MaterialTheme.colors.primary
-    )
-  }
+  // bubuLand: tombol penjelasan "Pelajari lebih lanjut" disembunyikan
 }
 
 @Composable
@@ -853,6 +843,7 @@ fun IncognitoToggle(
   incognito: MutableState<Boolean>,
   onClickInfo: () -> Unit
 ) {
+  if (!BUBU_SHOW_INCOGNITO) return
   SettingsActionItemWithContent(
     icon = if (incognito.value) painterResource(MR.images.ic_theater_comedy_filled) else painterResource(MR.images.ic_theater_comedy),
     text = null,

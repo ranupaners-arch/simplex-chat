@@ -73,6 +73,8 @@ class SimplexApp: Application(), LifecycleEventObserver {
       }
     }
     context = this
+    // bubuLand: Firebase untuk mode notifikasi PUSH (hanya kalau konfigurasinya ada di build)
+    FcmPush.init(this)
     initHaskell(packageName)
     initMultiplatform()
     reconfigureBroadcastReceivers()
@@ -82,7 +84,11 @@ class SimplexApp: Application(), LifecycleEventObserver {
     deleteOldChatArchive()
 
     // Present screen for continue migration if it wasn't finished yet
-    if (chatModel.migrationState.value != null) {
+    if (BuildConfig.UI_PREVIEW) {
+      // bubuLand: mode uji UI, tanpa database dan server (lihat UiPreview.kt)
+      uiPreviewMode = true
+      UiPreview.start(chatModel)
+    } else if (chatModel.migrationState.value != null) {
       // It's important, otherwise, user may be locked in undefined state
       appPrefs.onboardingStage.set(OnboardingStage.Step1_SimpleXInfo)
     } else if (DatabaseUtils.ksAppPassword.get() == null || DatabaseUtils.ksSelfDestructPassword.get() == null) {
@@ -97,6 +103,8 @@ class SimplexApp: Application(), LifecycleEventObserver {
       when (event) {
         Lifecycle.Event.ON_START -> {
           isAppOnForeground = true
+          // bubuLand: aktifkan core yang dijeda di latar belakang, sebelum daftar chat dimuat
+          CoreSleep.wake()
           if (chatModel.chatRunning.value == true) {
             withContext(Dispatchers.Main) {
               kotlin.runCatching {
@@ -137,6 +145,10 @@ class SimplexApp: Application(), LifecycleEventObserver {
           ) {
             SimplexService.start()
           }
+        }
+        Lifecycle.Event.ON_STOP -> {
+          isAppOnForeground = false
+          CoreSleep.scheduleSuspend()
         }
         else -> isAppOnForeground = false
       }
@@ -243,6 +255,12 @@ class SimplexApp: Application(), LifecycleEventObserver {
         if (mode != NotificationsMode.PERIODIC) {
           MessagesFetcherWorker.cancelAll()
         }
+        if (mode == NotificationsMode.PUSH) {
+          FcmPush.enable()
+          FcmPush.askBatteryIfNeeded()
+        } else {
+          FcmPush.disable()
+        }
         SimplexService.showBackgroundServiceNoticeIfNeeded(showOffAlert = false)
       }
 
@@ -251,6 +269,7 @@ class SimplexApp: Application(), LifecycleEventObserver {
         when (appPrefs.notificationsMode.get()) {
           NotificationsMode.SERVICE -> CoroutineScope(Dispatchers.Default).launch { platform.androidServiceStart() }
           NotificationsMode.PERIODIC -> SimplexApp.context.schedulePeriodicWakeUp()
+          NotificationsMode.PUSH -> FcmPush.enable()
           NotificationsMode.OFF -> {}
         }
       }
@@ -269,6 +288,11 @@ class SimplexApp: Application(), LifecycleEventObserver {
             withBGApi {
               platform.androidServiceStart()
             }
+          // bubuLand: daftarkan ulang token push (idempoten di agen) setiap chat dimulai
+          if (appPrefs.notificationsMode.get() == NotificationsMode.PUSH) {
+            FcmPush.enable()
+            FcmPush.askBatteryIfNeeded()
+          }
         }
       }
 
@@ -394,6 +418,8 @@ class SimplexApp: Application(), LifecycleEventObserver {
       override val androidApiLevel: Int get() = Build.VERSION.SDK_INT
 
       override val androidIsPlayStoreBuild: Boolean get() = BuildConfig.PLAY_STORE
+      override val androidPushAvailable: Boolean get() = FcmPush.available(this@SimplexApp)
+      override fun androidAskBatteryForPush() = FcmPush.askBatteryIfNeeded(force = true)
     }
   }
 

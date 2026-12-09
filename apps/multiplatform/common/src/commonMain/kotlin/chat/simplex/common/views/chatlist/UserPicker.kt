@@ -1,5 +1,6 @@
 package chat.simplex.common.views.chatlist
 
+import chat.simplex.common.BUBU_SHOW_CHAT_PROFILES
 import SectionItemView
 import TextIconSpaced
 import androidx.compose.foundation.*
@@ -288,7 +289,7 @@ fun UserPicker(
             }
           }
         )
-      } else {
+      } else if (BUBU_SHOW_CHAT_PROFILES) {
         UserPickerOptionRow(
           painterResource(MR.images.ic_manage_accounts),
           stringResource(MR.strings.your_chat_profiles),

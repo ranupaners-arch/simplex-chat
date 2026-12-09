@@ -33,6 +33,7 @@ import chat.simplex.common.views.helpers.*
 import chat.simplex.common.views.newchat.darkStops
 import chat.simplex.common.views.newchat.gradientPoints
 import chat.simplex.common.views.newchat.lightStops
+import chat.simplex.common.views.usersettings.changeNotificationsMode
 import chat.simplex.common.views.usersettings.networkAndServers.*
 import chat.simplex.res.*
 import dev.icerock.moko.resources.compose.painterResource
@@ -42,7 +43,15 @@ import dev.icerock.moko.resources.compose.stringResource
 fun OnboardingConditionsView(chatModel: ChatModel) {
   LaunchedEffect(Unit) {
     prepareChatBeforeFinishingOnboarding()
+    // bubuLand: tidak ada operator yang dipakai, langkah syarat dilewati di Android
+    if (appPlatform.isAndroid) {
+      if (appPrefs.notificationsMode.get() == NotificationsMode.SERVICE && NotificationsMode.default == NotificationsMode.PUSH) {
+        changeNotificationsMode(NotificationsMode.PUSH, chatModel)
+      }
+      completeOnboarding()
+    }
   }
+  if (appPlatform.isAndroid) return
 
   val serverOperators = remember { derivedStateOf { chatModel.conditions.value.serverOperators } }
   val selectedOperatorIds = remember {

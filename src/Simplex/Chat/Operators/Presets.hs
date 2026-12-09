@@ -14,7 +14,7 @@ import Simplex.Chat.Protocol (mkRelayProfile)
 import Simplex.Messaging.Agent.Env.SQLite (ServerRoles (..), allRoles)
 import Simplex.Messaging.Agent.Store.Entity
 import Simplex.Messaging.Encoding.String
-import Simplex.Messaging.Protocol (ProtocolType (..), SMPServer)
+import Simplex.Messaging.Protocol (NtfServer, ProtocolType (..), SMPServer)
 
 -- Server pribadi Ranupane (SMP dan XFTP, lengkap dengan password).
 -- Sengaja kosong di repo: workflow android-ranupane.yml mengisinya dari GitHub Secret
@@ -24,6 +24,16 @@ ranupaneSMPServers = []
 
 ranupaneXFTPServers :: [ByteString]
 ranupaneXFTPServers = []
+
+-- Server notifikasi pribadi (push FCM Android), format ntf://fingerprint@host[:port].
+ranupaneNtfServers :: [ByteString]
+ranupaneNtfServers = []
+
+-- | Kalau server notifikasi pribadi diisi, server notifikasi SimpleX tidak dipakai.
+withRanupaneNtfServers :: [NtfServer] -> [NtfServer]
+withRanupaneNtfServers srvs = case ranupaneNtfServers of
+  [] -> srvs
+  ntfSrvs -> map (either (\e -> error $ "ranupane ntf server: " <> e) id . strDecode) ntfSrvs
 
 -- | Kalau server pribadi diisi, operator SimpleX Chat dan Flux dimatikan untuk instalasi baru
 -- dan server pribadi jadi preset tanpa operator ("server Anda") untuk pesan dan file.
@@ -124,9 +134,9 @@ disabledSimplexChatSMPServers =
 
 simplexChatRelays :: [NewUserChatRelay]
 simplexChatRelays =
-  [ presetChatRelay True (mkRelayProfile "SimpleX Chat Relay 1" $ Just simplexChatImage) ["simplex.im"] (either error id $ strDecode "https://smp5.simplex.im/r#Fp5RWXkiRFg-hgcDwC2v-MWnPfvEf42RgCqREntW0mw"),
-    presetChatRelay True (mkRelayProfile "SimpleX Chat Relay 2" $ Just simplexChatImage) ["simplex.im"] (either error id $ strDecode "https://smp6.simplex.im/r#_qlQfogHGDJ8MAF2wKmkglRBM-xHR142gDJstKiGRQQ"),
-    presetChatRelay True (mkRelayProfile "SimpleX Chat Relay 3" $ Just simplexChatImage) ["simplex.im"] (either error id $ strDecode "https://smp4.simplex.im/r#yxNOMJcry5jMTRPEBVtGBATYaKeoRIsZRBPIDLx7x6M")
+  [ presetChatRelay True (mkRelayProfile "Relay 1" $ Just simplexChatImage) ["simplex.im"] (either error id $ strDecode "https://smp5.simplex.im/r#Fp5RWXkiRFg-hgcDwC2v-MWnPfvEf42RgCqREntW0mw"),
+    presetChatRelay True (mkRelayProfile "Relay 2" $ Just simplexChatImage) ["simplex.im"] (either error id $ strDecode "https://smp6.simplex.im/r#_qlQfogHGDJ8MAF2wKmkglRBM-xHR142gDJstKiGRQQ"),
+    presetChatRelay True (mkRelayProfile "Relay 3" $ Just simplexChatImage) ["simplex.im"] (either error id $ strDecode "https://smp4.simplex.im/r#yxNOMJcry5jMTRPEBVtGBATYaKeoRIsZRBPIDLx7x6M")
   ]
 
 fluxSMPServers :: [NewUserServer 'PSMP]

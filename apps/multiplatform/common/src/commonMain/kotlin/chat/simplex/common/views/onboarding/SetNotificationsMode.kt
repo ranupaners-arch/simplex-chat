@@ -30,14 +30,14 @@ fun SetNotificationsMode(currentMode: MutableState<NotificationsMode>, onDone: (
         Box(Modifier.align(Alignment.CenterHorizontally)) {
           AppBarTitle(stringResource(MR.strings.onboarding_notifications_mode_title), bottomPadding = DEFAULT_PADDING)
         }
-        Column(Modifier.padding(horizontal = DEFAULT_ONBOARDING_HORIZONTAL_PADDING).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-          OnboardingInformationButton(
-            stringResource(MR.strings.onboarding_notifications_mode_subtitle),
-            onClick = { ModalManager.fullscreen.showModalCloseable { NotificationBatteryUsageInfo() } }
-          )
-        }
         Spacer(Modifier.weight(1f))
         Column(Modifier.padding(horizontal = DEFAULT_ONBOARDING_HORIZONTAL_PADDING)) {
+          // bubuLand: notifikasi lewat Firebase, tanpa layanan latar belakang
+          if (platform.androidPushAvailable) {
+            SelectableCard(currentMode, NotificationsMode.PUSH, stringResource(MR.strings.notifications_mode_push), annotatedStringResource(MR.strings.onboarding_notifications_mode_push_desc_short), icon = painterResource(MR.images.ic_bolt)) {
+              currentMode.value = NotificationsMode.PUSH
+            }
+          }
           SelectableCard(currentMode, NotificationsMode.SERVICE, stringResource(MR.strings.onboarding_notifications_mode_service), annotatedStringResource(MR.strings.onboarding_notifications_mode_service_desc_short), icon = painterResource(MR.images.ic_bolt)) {
             currentMode.value = NotificationsMode.SERVICE
           }

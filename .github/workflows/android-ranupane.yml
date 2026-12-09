@@ -1,6 +1,6 @@
 name: android-ranupane
 
-# Build APK Android bubuLand (arm64-v8a, release, applicationId dev.kukerjain.chat) dari branch main dan feat/bubuland, ditandatangani keystore milik Ranupane,
+# Build APK Android bubuLand (arm64-v8a, release, applicationId id.web.encryptchat) dari branch main dan feat/bubuland, ditandatangani keystore milik Ranupane,
 # lalu dienkripsi (gpg, secret APK_ENC_PASSPHRASE) dan diunggah sebagai artifact berumur pendek.
 # Server pribadi (secret SIMPLEX_SMP_SERVER dan SIMPLEX_XFTP_SERVER, berisi password) diisi ke preset core
 # lewat scripts/ranupane/inject-presets.py, jadi APK dan core library TIDAK boleh dipublikasikan tanpa enkripsi:
@@ -48,11 +48,12 @@ jobs:
         env:
           SIMPLEX_SMP_SERVER: ${{ secrets.SIMPLEX_SMP_SERVER }}
           SIMPLEX_XFTP_SERVER: ${{ secrets.SIMPLEX_XFTP_SERVER }}
+          SIMPLEX_NTF_SERVER: ${{ secrets.SIMPLEX_NTF_SERVER }}
           APK_ENC_PASSPHRASE: ${{ secrets.APK_ENC_PASSPHRASE }}
         run: |
           presets=$(python3 -c 'import hmac, hashlib, os
-          smp, xftp, key = (os.environ.get(k, "").strip() for k in ("SIMPLEX_SMP_SERVER", "SIMPLEX_XFTP_SERVER", "APK_ENC_PASSPHRASE"))
-          print("upstream" if not (smp or xftp) else hmac.new(key.encode(), (smp + "\n" + xftp).encode(), hashlib.sha256).hexdigest()[:16])')
+          smp, xftp, ntf, key = (os.environ.get(k, "").strip() for k in ("SIMPLEX_SMP_SERVER", "SIMPLEX_XFTP_SERVER", "SIMPLEX_NTF_SERVER", "APK_ENC_PASSPHRASE"))
+          print("upstream" if not (smp or xftp) else hmac.new(key.encode(), (smp + "\n" + xftp + "\n" + ntf).encode(), hashlib.sha256).hexdigest()[:16])')
           echo "core=android-core-${{ hashFiles('src/**', 'cabal.project', 'simplex-chat.cabal', 'PRIVACY.md', 'flake.nix', 'flake.lock', 'scripts/nix/**', 'scripts/ci/android/build-core.sh', 'scripts/ranupane/**') }}-$presets" >> "$GITHUB_OUTPUT"
 
       - name: Find core library
@@ -85,6 +86,7 @@ jobs:
         env:
           SIMPLEX_SMP_SERVER: ${{ secrets.SIMPLEX_SMP_SERVER }}
           SIMPLEX_XFTP_SERVER: ${{ secrets.SIMPLEX_XFTP_SERVER }}
+          SIMPLEX_NTF_SERVER: ${{ secrets.SIMPLEX_NTF_SERVER }}
         run: python3 scripts/ranupane/inject-presets.py
 
       - name: Build core library
@@ -164,9 +166,20 @@ jobs:
 
       # compression.level != 0 menjalankan task compressApk upstream: zip ulang + zipalign + apksigner
       # (scripts/android/compress-and-sign-apk.sh), seperti APK resmi; hasilnya diberi nama simplex.apk
+      # server ICE pribadi (STUN/TURN, berisi password) dari secret, satu per baris: password di-mask di log
+      - name: Mask ICE servers
+        env:
+          SIMPLEX_ICE_SERVERS: ${{ secrets.SIMPLEX_ICE_SERVERS }}
+        run: |
+          printf '%s\n' "$SIMPLEX_ICE_SERVERS" | sed -n 's|^[a-z]*:[^:@]*:\([^@]*\)@.*|\1|p' | while read -r p; do echo "::add-mask::$p"; done
+          if [ -z "$SIMPLEX_ICE_SERVERS" ]; then echo "::warning::secret SIMPLEX_ICE_SERVERS kosong: panggilan butuh server ICE dari pengaturan pengguna"; fi
+
       - name: Build app
         working-directory: apps/multiplatform
         env:
+          SIMPLEX_ICE_SERVERS: ${{ secrets.SIMPLEX_ICE_SERVERS }}
+          # konfigurasi Firebase untuk mode notifikasi Push (google-services.json base64)
+          GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ vars.ANDROID_KEY_ALIAS || 'ranupane' }}
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
@@ -197,7 +210,7 @@ jobs:
           grep -q 'CN=Ranupane Rimba Argana' "$RUNNER_TEMP/out/certs.txt"
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -n 1)
           "$aapt" dump badging "$RUNNER_TEMP/out/$name" | tee "$RUNNER_TEMP/out/badging.txt" | grep -E "^(package|application-label:|launchable-activity)"
-          grep -q "^package: name='dev.kukerjain.chat'" "$RUNNER_TEMP/out/badging.txt" || { echo "::error::package ID bukan dev.kukerjain.chat"; exit 1; }
+          grep -q "^package: name='id.web.encryptchat'" "$RUNNER_TEMP/out/badging.txt" || { echo "::error::package ID bukan id.web.encryptchat"; exit 1; }
           grep -q "^application-label:'bubuLand'" "$RUNNER_TEMP/out/badging.txt" || { echo "::error::label app bukan bubuLand"; exit 1; }
           # flag -Pandroid.injected.* dari IDE membuat AGP menandai APK testOnly, sehingga HP menolak instalasi
           aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -n 1)

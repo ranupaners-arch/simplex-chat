@@ -46,7 +46,8 @@ class MainActivity: FragmentActivity() {
       processIntent(intent)
       processExternalIntent(intent)
     }
-    if (ChatController.appPrefs.privacyProtectScreen.get()) {
+    // bubuLand: mode uji UI tidak memasang FLAG_SECURE supaya layar bisa di-screenshot
+    if (ChatController.appPrefs.privacyProtectScreen.get() && !uiPreviewMode) {
       Log.d(TAG, "onCreate: set FLAG_SECURE")
       window.setFlags(
         WindowManager.LayoutParams.FLAG_SECURE,

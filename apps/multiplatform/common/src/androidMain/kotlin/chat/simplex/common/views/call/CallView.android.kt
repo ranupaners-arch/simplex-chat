@@ -65,6 +65,8 @@ private var staticWebView: WebView? = null
 fun activeCallDestroyWebView() = withApi {
   // Stop it when call ended
   platform.androidCallServiceSafeStop()
+  // bubuLand: simpan rekaman yang masih berjalan sebelum WebView dihancurkan
+  CallRecorder.finishBeforeDestroy(staticWebView)
   staticWebView?.destroy()
   staticWebView = null
   Log.d(TAG, "CallView: webview was destroyed")
@@ -403,6 +405,9 @@ private fun ActiveCallOverlayLayout(
       Box(Modifier.fillMaxWidth().fillMaxHeight().weight(1f), contentAlignment = Alignment.BottomCenter) {
         DisabledBackgroundCallsButton()
       }
+      if (enabled) {
+        RecordCallButton(call)
+      }
 
       BoxWithConstraints(Modifier.navigationBarsPadding().padding(start = 6.dp, end = 6.dp, bottom = DEFAULT_PADDING).align(Alignment.CenterHorizontally)) {
         val size = ((maxWidth - DEFAULT_PADDING_HALF * 4) / 5).coerceIn(0.dp, 60.dp)
@@ -421,6 +426,49 @@ private fun ActiveCallOverlayLayout(
           }
         }
       }
+    }
+  }
+}
+
+// bubuLand: tombol rekam panggilan (video -> file video, suara -> file audio, disimpan ke galeri)
+@Composable
+private fun RecordCallButton(call: Call) {
+  val recording = remember { CallRecorder.recording }
+  val startedAt = remember { CallRecorder.startedAt }
+  val canRecord = call.callState == CallState.Connected
+  Row(
+    Modifier.fillMaxWidth().padding(bottom = DEFAULT_PADDING_HALF),
+    horizontalArrangement = Arrangement.Center,
+    verticalAlignment = Alignment.CenterVertically
+  ) {
+    ControlButtonWrap(
+      enabled = canRecord || recording.value,
+      action = {
+        if (recording.value) CallRecorder.stop(staticWebView)
+        else CallRecorder.start(staticWebView, call.hasVideo, call.contact.chatViewName)
+      },
+      size = 44.dp
+    ) {
+      if (recording.value) {
+        Icon(painterResource(MR.images.ic_stop_filled), stringResource(MR.strings.call_recording_stop), tint = Color(0xFFFFFFD8), modifier = Modifier.padding(10.dp).fillMaxSize())
+      } else {
+        Box(Modifier.size(18.dp).background(if (canRecord) Color.Red else Color.Gray, CircleShape))
+      }
+    }
+    Spacer(Modifier.width(DEFAULT_PADDING_HALF))
+    val start = startedAt.value
+    if (recording.value && start != null) {
+      var now by remember { mutableStateOf(System.currentTimeMillis()) }
+      LaunchedEffect(start) {
+        while (isActive) {
+          now = System.currentTimeMillis()
+          delay(1000)
+        }
+      }
+      val s = ((now - start) / 1000).coerceAtLeast(0)
+      InfoText("REC %02d:%02d".format(s / 60, s % 60))
+    } else {
+      InfoText(stringResource(MR.strings.call_recording_start))
     }
   }
 }
@@ -756,6 +804,7 @@ fun WebRTCView(callCommand: SnapshotStateList<WCallCommand>, onResponse: (WVAPIM
             this.clearHistory()
             this.clearCache(true)
             this.addJavascriptInterface(WebRTCInterface(onResponse), "WebRTCInterface")
+            this.addJavascriptInterface(CallRecorder.JsInterface, "BubuRecorder")
             this.setBackgroundColor(android.graphics.Color.BLACK)
             val webViewSettings = this.settings
             webViewSettings.allowFileAccess = true

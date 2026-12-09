@@ -12,7 +12,8 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "dev.kukerjain.chat"
+        // bubuLand: ID APK utama dari domain encryptchat.web.id
+        applicationId = "id.web.encryptchat"
         namespace = "chat.simplex.app"
         minSdk = 26
         targetSdk = 36
@@ -31,8 +32,12 @@ android {
             }
         }
         manifestPlaceholders["app_name"] = "@string/app_name"
-        manifestPlaceholders["provider_authorities"] = "dev.kukerjain.chat.provider"
+        manifestPlaceholders["provider_authorities"] = "\${applicationId}.provider"
         manifestPlaceholders["extract_native_libs"] = rootProject.extra["compression.level"] as Int != 0
+        // bubuLand: opsi Firebase untuk push FCM, diinisialisasi manual di SimplexApp
+        listOf("app_id", "api_key", "project_id", "sender_id").forEach {
+            buildConfigField("String", "FCM_${it.uppercase()}", "\"${rootProject.extra["fcm.$it"]}\"")
+        }
     }
 
     // `google` is distributed via Google Play as an app bundle and includes Play Billing.
@@ -52,13 +57,15 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = rootProject.extra["application_id.suffix"] as String
+            // bubuLand: ID build debug diatur tetap di androidComponents di bawah, tidak pakai sufiks
             isDebuggable = rootProject.extra["enable_debuggable"] as Boolean
             manifestPlaceholders["app_name"] = rootProject.extra["app.name"] as String
+            buildConfigField("boolean", "UI_PREVIEW", (rootProject.extra["ui_preview"] as Boolean).toString())
             // Provider can"t be the same for different apps on the same device
-            manifestPlaceholders["provider_authorities"] = "dev.kukerjain.chat${rootProject.extra["application_id.suffix"]}.provider"
+            manifestPlaceholders["provider_authorities"] = "\${applicationId}.provider"
         }
         release {
+            buildConfigField("boolean", "UI_PREVIEW", "false")
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
@@ -143,6 +150,13 @@ android {
     }
 }
 
+// bubuLand: build debug tetap pakai ID lama supaya bisa terpasang berdampingan dengan APK utama
+androidComponents {
+    onVariants(selector().withBuildType("debug")) { variant ->
+        variant.applicationId.set("dev.kukerjain.chat.debug")
+    }
+}
+
 // The graph is checked rather than the requested task, because every aggregate task
 // (assemble, assembleRelease, build, bundle, ...) packages these variants too.
 val projectPath = project.path
@@ -178,6 +192,9 @@ dependencies {
     implementation("androidx.work:work-multiprocess:$workVersion")
 
     implementation("com.jakewharton:process-phoenix:3.0.0")
+
+    // bubuLand: push notifikasi lewat Firebase Cloud Messaging (mode notifikasi "Push")
+    implementation("com.google.firebase:firebase-messaging:24.1.0")
 
     //Camera Permission
     implementation("com.google.accompanist:accompanist-permissions:0.34.0")

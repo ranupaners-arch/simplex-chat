@@ -1,5 +1,7 @@
 package chat.simplex.common.views.chat
 
+import chat.simplex.common.BUBU_SHOW_SECURITY_CODE
+import chat.simplex.common.BUBU_SHOW_CONN_TECH
 import InfoRow
 import InfoRowEllipsis
 import SectionBottomSpacer
@@ -643,7 +645,7 @@ fun ChatInfoLayout(
       SectionDividerSpaced()
     }
 
-    if (contact.ready && contact.active) {
+    if (BUBU_SHOW_CONN_TECH && contact.ready && contact.active) {
       SectionView(title = stringResource(MR.strings.conn_stats_section_title_servers)) {
         val chatSubStatus = chatModel.chatSubStatus.value
         if (chatSubStatus != null) {
@@ -1167,6 +1169,7 @@ fun SimplexServers(text: String, servers: List<String>) {
 
 @Composable
 fun SwitchAddressButton(disabled: Boolean, switchAddress: () -> Unit) {
+  if (!BUBU_SHOW_CONN_TECH) return
   SectionItemView(switchAddress, disabled = disabled) {
     Text(
       stringResource(MR.strings.switch_receiving_address),
@@ -1177,6 +1180,7 @@ fun SwitchAddressButton(disabled: Boolean, switchAddress: () -> Unit) {
 
 @Composable
 fun AbortSwitchAddressButton(disabled: Boolean, abortSwitchAddress: () -> Unit) {
+  if (!BUBU_SHOW_CONN_TECH) return
   SectionItemView(abortSwitchAddress, disabled = disabled) {
     Text(
       stringResource(MR.strings.abort_switch_receiving_address),
@@ -1187,6 +1191,7 @@ fun AbortSwitchAddressButton(disabled: Boolean, abortSwitchAddress: () -> Unit) 
 
 @Composable
 fun SynchronizeConnectionButton(syncConnection: () -> Unit) {
+  if (!BUBU_SHOW_CONN_TECH) return
   SettingsActionItem(
     painterResource(MR.images.ic_sync_problem),
     stringResource(MR.strings.fix_connection),
@@ -1209,6 +1214,7 @@ fun SynchronizeConnectionButtonForce(syncConnectionForce: () -> Unit) {
 
 @Composable
 fun VerifyCodeButton(contactVerified: Boolean, onClick: () -> Unit, disabled: Boolean = false) {
+  if (!BUBU_SHOW_SECURITY_CODE) return
   SettingsActionItem(
     if (contactVerified) painterResource(MR.images.ic_verified_user) else painterResource(MR.images.ic_shield),
     stringResource(if (contactVerified) MR.strings.view_security_code else MR.strings.verify_security_code),

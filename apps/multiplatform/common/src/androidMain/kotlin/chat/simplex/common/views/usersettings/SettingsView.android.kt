@@ -1,5 +1,6 @@
 package chat.simplex.common.views.usersettings
 
+import chat.simplex.common.BUBU_SHOW_DEV_TOOLS
 import SectionItemView
 import SectionView
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,7 @@ actual fun AdvancedSettingsAppSection(
   showSettingsModal: (@Composable (ChatModel) -> Unit) -> (() -> Unit),
   withAuth: (title: String, desc: String, block: () -> Unit) -> Unit,
 ) {
+  if (!BUBU_SHOW_DEV_TOOLS) return
   SectionView {
     SettingsActionItem(painterResource(MR.images.ic_code), stringResource(MR.strings.settings_developer_tools), showSettingsModal { DeveloperView(withAuth) })
   }

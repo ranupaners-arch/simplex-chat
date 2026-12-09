@@ -38,6 +38,7 @@ fun HowItWorks(user: User?, onboardingStage: SharedPreference<OnboardingStage>? 
       ReadableText(MR.strings.why_built_p6, padding = paraPadding)
       ReadableText(MR.strings.why_built_p7, padding = paraPadding)
       ReadableText(MR.strings.why_built_tagline, padding = paraPadding)
+      ReadableText(MR.strings.developed_by_ranupanedev, padding = paraPadding)
       if (onboardingStage == null && appPrefs.oneHandUI.state.value) Spacer(Modifier.height(AppBarHeight * fontSizeSqrtMultiplier))
     }
     if (onboardingStage != null) {

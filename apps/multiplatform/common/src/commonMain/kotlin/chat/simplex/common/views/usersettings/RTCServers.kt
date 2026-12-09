@@ -145,9 +145,6 @@ fun RTCServersLayout(
                 )
               }
             }
-            Column(horizontalAlignment = Alignment.End) {
-              howToButton()
-            }
           }
         } else {
           Surface(
@@ -181,9 +178,6 @@ fun RTCServersLayout(
                 modifier = Modifier
                   .clickable(onClick = editOn)
               )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-              howToButton()
             }
           }
         }

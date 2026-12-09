@@ -117,7 +117,10 @@ class AppPreferences {
   val backgroundServiceNoticeShown = mkBoolPreference(SHARED_PREFS_SERVICE_NOTICE_SHOWN, false)
   val backgroundServiceBatteryNoticeShown = mkBoolPreference(SHARED_PREFS_SERVICE_BATTERY_NOTICE_SHOWN, false)
   val autoRestartWorkerVersion = mkIntPreference(SHARED_PREFS_AUTO_RESTART_WORKER_VERSION, 0)
-  val webrtcPolicyRelay = mkBoolPreference(SHARED_PREFS_WEBRTC_POLICY_RELAY, true)
+  // bubuLand: panggilan boleh langsung HP-ke-HP (lebih cepat); TURN tetap dipakai kalau jaringan tidak mendukung
+  val webrtcPolicyRelay = mkBoolPreference(SHARED_PREFS_WEBRTC_POLICY_RELAY, false)
+  // bubuLand: penanda bawaan cepat sudah diterapkan ke instalasi lama (sekali saja)
+  val bubuFastDefaultsApplied = mkBoolPreference(SHARED_PREFS_BUBU_FAST_DEFAULTS, false)
   val callOnLockScreen: SharedPreference<CallOnLockScreen> = mkSafeEnumPreference(SHARED_PREFS_WEBRTC_CALLS_ON_LOCK_SCREEN, CallOnLockScreen.default)
   val performLA = mkBoolPreference(SHARED_PREFS_PERFORM_LA, false)
   val laMode = mkEnumPreference(SHARED_PREFS_LA_MODE, LAMode.default) { LAMode.values().firstOrNull { it.name == this } }
@@ -128,7 +131,8 @@ class AppPreferences {
   val privacyAcceptImages = mkBoolPreference(SHARED_PREFS_PRIVACY_ACCEPT_IMAGES, true)
   val privacyLinkPreviews = mkBoolPreference(SHARED_PREFS_PRIVACY_LINK_PREVIEWS, true)
   val privacyVerifySimplexNames = mkBoolPreference(SHARED_PREFS_PRIVACY_VERIFY_SIMPLEX_NAMES, false)
-  val privacyLinkPreviewsShowAlert = mkBoolPreference(SHARED_PREFS_PRIVACY_LINK_PREVIEWS_SHOW_ALERT, true)
+  // bubuLand: tanpa peringatan, pratinjau tautan langsung aktif
+  val privacyLinkPreviewsShowAlert = mkBoolPreference(SHARED_PREFS_PRIVACY_LINK_PREVIEWS_SHOW_ALERT, false)
   val privacySanitizeLinks = mkBoolPreference(SHARED_PREFS_PRIVACY_SANITIZE_LINKS, false)
   // TODO remove
   val privacyChatListOpenLinks = mkEnumPreference(SHARED_PREFS_PRIVACY_CHAT_LIST_OPEN_LINKS, PrivacyChatListOpenLinksMode.ASK) { PrivacyChatListOpenLinksMode.values().firstOrNull { it.name == this } }
@@ -138,7 +142,9 @@ class AppPreferences {
   val privacyShowEncryption = mkBoolPreference(SHARED_PREFS_PRIVACY_SHOW_FILE_ENCRYPTION, true)
   val privacySaveLastDraft = mkBoolPreference(SHARED_PREFS_PRIVACY_SAVE_LAST_DRAFT, true)
   val privacyDeliveryReceiptsSet = mkBoolPreference(SHARED_PREFS_PRIVACY_DELIVERY_RECEIPTS_SET, false)
-  val privacyEncryptLocalFiles = mkBoolPreference(SHARED_PREFS_PRIVACY_ENCRYPT_LOCAL_FILES, true)
+  // bubuLand: file lokal tidak dienkripsi ulang (lebih ringan); database chat tetap terenkripsi
+  val privacyEncryptLocalFiles = mkBoolPreference(SHARED_PREFS_PRIVACY_ENCRYPT_LOCAL_FILES, false)
+  val bubuLightDefaultsApplied = mkBoolPreference(SHARED_PREFS_BUBU_LIGHT_DEFAULTS, false)
   val privacyAskToApproveRelays = mkBoolPreference(SHARED_PREFS_PRIVACY_ASK_TO_APPROVE_RELAYS, true)
   val privacyMediaBlurRadius = mkIntPreference(SHARED_PREFS_PRIVACY_MEDIA_BLUR_RADIUS, 0)
   // Blur broken on Android 12, see https://github.com/chrisbanes/haze/issues/77. And not available before 12
@@ -299,7 +305,7 @@ class AppPreferences {
     hintPref(showReportsInSupportChatAlert, true),
     hintPref(showDeleteConversationNotice, true),
     hintPref(showDeleteContactNotice, true),
-    hintPref(privacyLinkPreviewsShowAlert, true),
+    hintPref(privacyLinkPreviewsShowAlert, false),
     hintPref(closeBehavior, CloseBehavior.default),
   )
 
@@ -411,6 +417,8 @@ class AppPreferences {
     private const val SHARED_PREFS_SERVICE_NOTICE_SHOWN = "BackgroundServiceNoticeShown"
     private const val SHARED_PREFS_SERVICE_BATTERY_NOTICE_SHOWN = "BackgroundServiceBatteryNoticeShown"
     private const val SHARED_PREFS_WEBRTC_POLICY_RELAY = "WebrtcPolicyRelay"
+    private const val SHARED_PREFS_BUBU_FAST_DEFAULTS = "BubuFastDefaultsApplied"
+    private const val SHARED_PREFS_BUBU_LIGHT_DEFAULTS = "BubuLightDefaultsApplied"
     private const val SHARED_PREFS_WEBRTC_CALLS_ON_LOCK_SCREEN = "CallsOnLockScreen"
     private const val SHARED_PREFS_PERFORM_LA = "PerformLA"
     private const val SHARED_PREFS_LA_MODE = "LocalAuthenticationMode"
@@ -713,6 +721,14 @@ object ChatController {
   suspend fun startChat(user: User) {
     Log.d(TAG, "user: $user")
     try {
+      val switchToPush = applyBubuFastDefaults()
+      if (!appPrefs.bubuLightDefaultsApplied.get()) {
+        appPrefs.privacyEncryptLocalFiles.set(false)
+        apiSetEncryptLocalFiles(false)
+        appPrefs.privacyLinkPreviewsShowAlert.set(false)
+        appPrefs.privacyLinkPreviews.set(true)
+        appPrefs.bubuLightDefaultsApplied.set(true)
+      }
       apiSetNetworkConfig(getNetCfg())
       val chatRunning = apiCheckChatRunning()
       val users = listUsers(null)
@@ -739,6 +755,7 @@ object ChatController {
       }
       apiStartChat()
       appPrefs.chatStopped.set(false)
+      if (switchToPush) changeNotificationsMode(NotificationsMode.PUSH, chatModel)
       withLongRunningApi { BadgeStore.presentUnfinished() }
       if (appPrefs.shouldDeleteDatabaseBackups.get()) {
         deleteDatabaseBackups()
@@ -748,6 +765,16 @@ object ChatController {
       Log.e(TAG, "failed starting chat $e")
       throw e
     }
+  }
+
+  // bubuLand: sekali saja untuk instalasi lama: matikan proxy pesan dan relay paksa panggilan,
+  // lalu pindah dari layanan latar belakang ke Push kalau tersedia. Mengembalikan true kalau perlu pindah ke Push.
+  private fun applyBubuFastDefaults(): Boolean {
+    if (appPrefs.bubuFastDefaultsApplied.get()) return false
+    appPrefs.networkSMPProxyMode.set(SMPProxyMode.Never)
+    appPrefs.webrtcPolicyRelay.set(false)
+    appPrefs.bubuFastDefaultsApplied.set(true)
+    return platform.androidPushAvailable && appPrefs.notificationsMode.get() == NotificationsMode.SERVICE
   }
 
   suspend fun startChatWithoutUser() {
@@ -816,12 +843,31 @@ object ChatController {
     }
   }
 
+  // bubuLand: core membuat kartu kontak "Ask SimpleX Team" untuk setiap profil baru. Kartu itu tidak dipakai
+  // (belum tersambung), jadi dihapus diam-diam tanpa memberi tahu siapa pun.
+  private suspend fun removeSimplexTeamCards(rh: Long?, chats: List<Chat>): List<Chat> {
+    val cards = chats.filter { chat ->
+      val ci = chat.chatInfo
+      ci is ChatInfo.Direct && ci.contact.activeConn == null &&
+          ci.contact.profile.contactLink?.contains(SIMPLEX_TEAM_SERVER_KEY) == true
+    }
+    if (cards.isEmpty()) return chats
+    for (c in cards) {
+      val r = sendCmd(rh, CC.ApiDeleteChat(ChatType.Direct, c.chatInfo.apiId, ChatDeleteMode.Full(notify = false)))
+      if (r.result !is CR.ContactDeleted) Log.e(TAG, "removeSimplexTeamCards: ${r.responseType} ${r.details}")
+    }
+    return chats.filter { it !in cards }
+  }
+
+  // sidik server di alamat kontak tim SimpleX (adminContactReq di core)
+  private const val SIMPLEX_TEAM_SERVER_KEY = "PQUV2eL0t7OStZOoAsPEV2QYWt4-xilbakvGUGOItUo"
+
   suspend fun getUserChatData(rhId: Long?, keepingChatId: String? = null) {
     val hasUser = chatModel.currentUser.value != null
     chatModel.userAddress.value = if (hasUser) apiGetUserAddress(rhId) else null
     chatModel.chatItemTTL.value = if (hasUser) getChatItemTTL(rhId) else ChatItemTTL.None
     withContext(Dispatchers.Main) {
-      val chats = apiGetChats(rhId)
+      val chats = removeSimplexTeamCards(rhId, apiGetChats(rhId))
       chatModel.chatsContext.updateChats(chats, keepingChatId = keepingChatId)
     }
     chatModel.userTags.value = if (hasUser) apiGetChatTags(rhId) ?: emptyList() else emptyList()
@@ -833,7 +879,7 @@ object ChatController {
   // Spec: spec/api.md#startReceiver
   private fun startReceiver() {
     Log.d(TAG, "ChatController startReceiver")
-    if (receiverJob != null || chatCtrl == null) return
+    if (receiverJob != null || chatCtrl == null || uiPreviewMode) return
     receiverJob = CoroutineScope(Dispatchers.IO).launch {
       var releaseLock: (() -> Unit) = {}
       while (isActive) {
@@ -986,6 +1032,7 @@ object ChatController {
 
   // Spec: spec/api.md#sendCmd
   suspend fun sendCmd(rhId: Long?, cmd: CC, otherCtrl: ChatCtrl? = null, retryNum: Int = 0, log: Boolean = true): API {
+    if (uiPreviewMode) return UiPreview.respond(rhId, cmd)
     val ctrl = otherCtrl ?: chatCtrl ?: throw Exception("Controller is not initialized")
 
     return withContext(Dispatchers.IO) {
@@ -2794,6 +2841,43 @@ object ChatController {
     return ok
   }
 
+  // bubuLand: core dijeda (pemrosesan, pengiriman, database) dan diaktifkan lagi, seperti di iOS
+  suspend fun apiSuspendChat(timeoutMicroseconds: Int): Boolean {
+    val r = sendCmd(null, CC.ApiSuspendChat(timeoutMicroseconds))
+    if (r.result is CR.CmdOk) return true
+    Log.e(TAG, "apiSuspendChat bad response: ${r.responseType} ${r.details}")
+    return false
+  }
+
+  suspend fun apiActivateChat(restoreChat: Boolean = true): Boolean {
+    val r = sendCmd(null, CC.ApiActivateChat(restoreChat))
+    if (r.result is CR.CmdOk) return true
+    Log.e(TAG, "apiActivateChat bad response: ${r.responseType} ${r.details}")
+    return false
+  }
+
+  // bubuLand: push FCM. Status token tidak diparse, cukup tanda berhasil/gagal.
+  suspend fun apiRegisterFcmToken(token: String): Boolean {
+    val r = sendCmd(null, CC.ApiRegisterFcmToken(token))
+    if (r is API.Result) return true
+    Log.e(TAG, "apiRegisterFcmToken bad response: ${r.responseType} ${r.details}")
+    return false
+  }
+
+  suspend fun apiVerifyFcmToken(token: String, nonce: String, code: String): Boolean {
+    val r = sendCmd(null, CC.ApiVerifyFcmToken(token, nonce, code))
+    if (r.result is CR.CmdOk) return true
+    Log.e(TAG, "apiVerifyFcmToken bad response: ${r.responseType} ${r.details}")
+    return false
+  }
+
+  suspend fun apiDeleteFcmToken(token: String): Boolean {
+    val r = sendCmd(null, CC.ApiDeleteFcmToken(token))
+    if (r.result is CR.CmdOk) return true
+    Log.e(TAG, "apiDeleteFcmToken bad response: ${r.responseType} ${r.details}")
+    return false
+  }
+
   suspend fun apiGetVersion(): CoreVersionInfo? {
     val r = sendCmd(null, CC.ShowVersion())
     if (r is API.Result && r.res is CR.VersionInfo) return r.res.versionInfo
@@ -4194,6 +4278,13 @@ sealed class CC {
   class ApiGetBadgeState(val userId: Long): CC()
   class ApiGetBadgeLedger(val userId: Long, val badgePurchaseId: Long): CC()
   class ApiAckBadgeAlert(val userId: Long, val badgePurchaseId: Long, val alertKind: BadgeAlertKind, val snooze: Boolean, val episode: String): CC()
+  // bubuLand: jeda/aktifkan core di latar belakang (mode Push)
+  class ApiSuspendChat(val timeoutMicroseconds: Int): CC()
+  class ApiActivateChat(val restoreChat: Boolean): CC()
+  // bubuLand: token push FCM
+  class ApiRegisterFcmToken(val token: String): CC()
+  class ApiVerifyFcmToken(val token: String, val nonce: String, val code: String): CC()
+  class ApiDeleteFcmToken(val token: String): CC()
   // misc
   class ShowVersion(): CC()
   class ResetAgentServersStats(): CC()
@@ -4422,6 +4513,11 @@ sealed class CC {
     is ApiGetBadgeState -> "/_badge state $userId"
     is ApiGetBadgeLedger -> "/_badge ledger $userId $badgePurchaseId"
     is ApiAckBadgeAlert -> "/_badge ack $userId $badgePurchaseId ${badgeAlertKindParam(alertKind)} ${onOff(snooze)} $episode"
+    is ApiSuspendChat -> "/_app suspend $timeoutMicroseconds"
+    is ApiActivateChat -> "/_app activate restore=${onOff(restoreChat)}"
+    is ApiRegisterFcmToken -> "/_ntf register fcm $token INSTANT"
+    is ApiVerifyFcmToken -> "/_ntf verify fcm $token $nonce $code"
+    is ApiDeleteFcmToken -> "/_ntf delete fcm $token"
     is ShowVersion -> "/version"
     is ResetAgentServersStats -> "/reset servers stats"
     is GetAgentSubsTotal -> "/get subs total $userId"
@@ -4609,6 +4705,11 @@ sealed class CC {
     is ApiGetBadgeState -> "apiGetBadgeState"
     is ApiGetBadgeLedger -> "apiGetBadgeLedger"
     is ApiAckBadgeAlert -> "apiAckBadgeAlert"
+    is ApiSuspendChat -> "apiSuspendChat"
+    is ApiActivateChat -> "apiActivateChat"
+    is ApiRegisterFcmToken -> "apiRegisterFcmToken"
+    is ApiVerifyFcmToken -> "apiVerifyFcmToken"
+    is ApiDeleteFcmToken -> "apiDeleteFcmToken"
     is ShowVersion -> "showVersion"
     is ResetAgentServersStats -> "resetAgentServersStats"
     is GetAgentSubsTotal -> "getAgentSubsTotal"
@@ -5482,7 +5583,8 @@ enum class SMPProxyMode {
   @SerialName("never") Never;
 
   companion object {
-    val default = Always
+    // bubuLand: tanpa server perantara (proxy) supaya pesan lebih cepat; semua server milik sendiri
+    val default = Never
   }
 }
 
@@ -8735,10 +8837,12 @@ sealed class RemoteCtrlError {
 
 // Spec: spec/services/notifications.md#NotificationsMode
 enum class NotificationsMode() {
-  OFF, PERIODIC, SERVICE, /*INSTANT - for Firebase notifications */;
+  // bubuLand: PUSH = notifikasi lewat Firebase Cloud Messaging, tanpa layanan latar belakang
+  OFF, PERIODIC, SERVICE, PUSH;
 
   companion object {
-    val default: NotificationsMode = SERVICE
+    // bubuLand: Push (Firebase) kalau tersedia, layanan latar belakang hanya cadangan
+    val default: NotificationsMode get() = if (platform.androidPushAvailable) PUSH else SERVICE
   }
 }
 
@@ -8879,7 +8983,7 @@ data class AppSettings(
       get() = AppSettings(
         networkConfig = NetCfg.defaults,
         networkProxy = null,
-        privacyEncryptLocalFiles = true,
+        privacyEncryptLocalFiles = false,
         privacyAskToApproveRelays = true,
         privacyAcceptImages = true,
         privacyLinkPreviews = true,
@@ -8891,7 +8995,7 @@ data class AppSettings(
         privacyMediaBlurRadius = 0,
         notificationMode = AppSettingsNotificationMode.INSTANT,
         notificationPreviewMode = AppSettingsNotificationPreviewMode.MESSAGE,
-        webrtcPolicyRelay = true,
+        webrtcPolicyRelay = false,
         webrtcICEServers = emptyList(),
         confirmRemoteSessions = false,
         connectRemoteViaMulticast = true,
@@ -8972,7 +9076,7 @@ enum class AppSettingsNotificationMode {
   companion object {
     fun from(mode: NotificationsMode): AppSettingsNotificationMode =
       when (mode) {
-        NotificationsMode.SERVICE -> INSTANT
+        NotificationsMode.SERVICE, NotificationsMode.PUSH -> INSTANT
         NotificationsMode.PERIODIC -> PERIODIC
         NotificationsMode.OFF -> OFF
       }

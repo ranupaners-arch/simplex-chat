@@ -307,7 +307,7 @@ class SimplexService: Service() {
   companion object {
     const val TAG = "SIMPLEX_SERVICE"
     const val NOTIFICATION_CHANNEL_ID = "chat.simplex.app.SIMPLEX_SERVICE_NOTIFICATION"
-    const val NOTIFICATION_CHANNEL_NAME = "SimpleX Chat service"
+    const val NOTIFICATION_CHANNEL_NAME = "bubuLand service"
     const val SIMPLEX_SERVICE_ID = 6789
     const val SERVICE_START_WORKER_VERSION = BuildConfig.VERSION_CODE
     const val SERVICE_START_WORKER_INTERVAL_MINUTES = 3 * 60L
@@ -432,7 +432,7 @@ class SimplexService: Service() {
       val mode = appPrefs.notificationsMode.get()
       Log.d(TAG, "showBackgroundServiceNoticeIfNeeded")
       // Nothing to do if mode is OFF. Can be selected on on-boarding stage
-      if (mode == NotificationsMode.OFF) return
+      if (mode == NotificationsMode.OFF || mode == NotificationsMode.PUSH) return
 
       if (!appPrefs.backgroundServiceNoticeShown.get()) {
         // the branch for the new users who have never seen service notice
@@ -680,7 +680,7 @@ class SimplexService: Service() {
 
     fun isBackgroundAllowed(): Boolean = isIgnoringBatteryOptimizations() && !isBackgroundRestricted()
 
-    private fun isIgnoringBatteryOptimizations(): Boolean {
+    fun isIgnoringBatteryOptimizations(): Boolean {
       val powerManager = androidAppContext.getSystemService(Application.POWER_SERVICE) as PowerManager
       return powerManager.isIgnoringBatteryOptimizations(androidAppContext.packageName)
     }
@@ -694,7 +694,7 @@ class SimplexService: Service() {
       }
     }
 
-    private fun askAboutIgnoringBatteryOptimization() {
+    fun askAboutIgnoringBatteryOptimization() {
       Intent().apply {
         @SuppressLint("BatteryLife")
         action = Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
@@ -705,7 +705,7 @@ class SimplexService: Service() {
       }
     }
 
-    private fun askToUnrestrictBackground() {
+    fun askToUnrestrictBackground() {
       Intent().apply {
         action = Settings.ACTION_APPLICATION_DETAILS_SETTINGS
         data = Uri.parse("package:${androidAppContext.packageName}")

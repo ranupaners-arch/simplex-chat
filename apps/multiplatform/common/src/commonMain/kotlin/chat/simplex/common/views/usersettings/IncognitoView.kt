@@ -29,9 +29,6 @@ fun IncognitoLayout() {
       verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
       Text(generalGetString(MR.strings.incognito_info_protects))
-      Text(generalGetString(MR.strings.incognito_info_allows))
-      Text(generalGetString(MR.strings.incognito_info_share))
-      ReadableTextWithLink(MR.strings.read_more_in_user_guide_with_link, "https://simplex.chat/docs/guide/chat-profiles.html#incognito-mode")
       SectionBottomSpacer()
     }
   }

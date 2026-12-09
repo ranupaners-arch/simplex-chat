@@ -42,7 +42,13 @@ internal object OnboardingSharedState {
 fun YourNetworkView(chatModel: ChatModel) {
   LaunchedEffect(Unit) {
     prepareChatBeforeFinishingOnboarding()
+    // bubuLand: layar ini dilewati di Android; mode notifikasi bawaan dipakai, bisa diubah di Pengaturan
+    if (appPlatform.isAndroid) {
+      changeNotificationsMode(NotificationsMode.default, chatModel)
+      appPrefs.onboardingStage.set(OnboardingStage.OnboardingComplete)
+    }
   }
+  if (appPlatform.isAndroid) return
 
   val serverOperators = remember { derivedStateOf { chatModel.conditions.value.serverOperators } }
   val selectedOperatorIds = remember {
@@ -97,11 +103,7 @@ fun YourNetworkView(chatModel: ChatModel) {
                 horizontalAlignment = Alignment.Start,
                 verticalArrangement = Arrangement.spacedBy(4.dp)
               ) {
-                ConfigureRoutersButton(serverOperators, selectedOperatorIds) {
-                  ModalManager.fullscreen.showCustomModal { close ->
-                    ChooseServerOperators(serverOperators, selectedOperatorIds, close)
-                  }
-                }
+                // bubuLand: operator SimpleX/Flux tidak ditampilkan, server pribadi sudah jadi bawaan
                 ConfigureNotificationsButton(notificationMode) {
                   ModalManager.fullscreen.showModalCloseable { close ->
                     SetNotificationsMode(notificationMode, close)
@@ -121,7 +123,8 @@ fun YourNetworkView(chatModel: ChatModel) {
                 onboarding = null,
                 onclick = {
                   changeNotificationsMode(notificationMode.value, chatModel)
-                  appPrefs.onboardingStage.set(OnboardingStage.Step4_NetworkCommitments)
+                  // bubuLand: langkah syarat operator dilewati karena tidak ada operator yang dipakai
+                  appPrefs.onboardingStage.set(OnboardingStage.OnboardingComplete)
                 }
               )
             }
@@ -146,11 +149,6 @@ private fun YourNetworkDesktop(
           }
           Text(stringResource(MR.strings.onboarding_network_routers_cannot_know), style = MaterialTheme.typography.h3, fontWeight = FontWeight.Medium, color = MaterialTheme.colors.secondary, lineHeight = 25.sp, textAlign = TextAlign.Center)
           Spacer(Modifier.height(DEFAULT_PADDING))
-          ConfigureRoutersButton(serverOperators, selectedOperatorIds) {
-            ModalManager.fullscreen.showCustomModal(forceAnimated = true) { close ->
-              ChooseServerOperators(serverOperators, selectedOperatorIds, close)
-            }
-          }
         }
         Spacer(Modifier.fillMaxHeight().weight(1f))
         Column(Modifier.widthIn(max = 1000.dp).align(Alignment.CenterHorizontally), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -159,7 +157,8 @@ private fun YourNetworkDesktop(
             labelId = MR.strings.onboarding_network_operators_continue,
             onboarding = null,
             onclick = {
-              appPrefs.onboardingStage.set(OnboardingStage.Step4_NetworkCommitments)
+              // bubuLand: langkah syarat operator dilewati karena tidak ada operator yang dipakai
+                  appPrefs.onboardingStage.set(OnboardingStage.OnboardingComplete)
             }
           )
           TextButtonBelowOnboardingButton("", null)
@@ -200,7 +199,7 @@ private fun ConfigureRoutersButton(serverOperators: State<List<ServerOperator>>,
 @Composable
 private fun ConfigureNotificationsButton(notificationMode: State<NotificationsMode>, onClick: () -> Unit) {
   val icon = when (notificationMode.value) {
-    NotificationsMode.SERVICE -> MR.images.ic_bolt
+    NotificationsMode.SERVICE, NotificationsMode.PUSH -> MR.images.ic_bolt
     NotificationsMode.PERIODIC -> MR.images.ic_timer
     NotificationsMode.OFF -> MR.images.ic_bolt_off
   }

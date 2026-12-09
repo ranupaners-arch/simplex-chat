@@ -226,8 +226,6 @@ fun YourServersViewLayout(
           }
         }
       )
-
-      HowToButton()
     }
     SectionBottomSpacer()
   }
