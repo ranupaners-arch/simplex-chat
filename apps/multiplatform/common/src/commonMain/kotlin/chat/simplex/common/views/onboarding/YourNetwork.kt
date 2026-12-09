@@ -42,7 +42,13 @@ internal object OnboardingSharedState {
 fun YourNetworkView(chatModel: ChatModel) {
   LaunchedEffect(Unit) {
     prepareChatBeforeFinishingOnboarding()
+    // bubuLand: layar ini dilewati di Android; mode notifikasi bawaan dipakai, bisa diubah di Pengaturan
+    if (appPlatform.isAndroid) {
+      changeNotificationsMode(NotificationsMode.default, chatModel)
+      appPrefs.onboardingStage.set(OnboardingStage.OnboardingComplete)
+    }
   }
+  if (appPlatform.isAndroid) return
 
   val serverOperators = remember { derivedStateOf { chatModel.conditions.value.serverOperators } }
   val selectedOperatorIds = remember {
